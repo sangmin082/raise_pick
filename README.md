@@ -104,11 +104,21 @@ flutter test test/balance_simulation_test.dart
 
 ## 출시용 빌드
 
+> **본인이 할 일은 [`docs/release_guide.md`](docs/release_guide.md) 에 순서대로 정리돼 있습니다.**
+
+번들 ID / 패키지 이름: `com.raisepick.game`
+
+**iOS (GitHub Actions, Mac 필요 없음)**: `.github/workflows/ios.yml`
+- Actions > **iOS TestFlight** > Run workflow, 또는 `v*` 태그 푸시
+- `flutter build ios --no-codesign` → fastlane (`ios/fastlane/Fastfile`) 이
+  번들 ID 등록 → `sangmin082/ios-certificates` 에서 match 로 배포 인증서·프로파일 → 서명된 .ipa → TestFlight 업로드
+- 시크릿은 ios-certificates 의 "Provision app secrets" 워크플로로 복사 (repo=raise_pick)
+
+**Android (로컬)**:
+
 ```bash
 flutter build appbundle --release \
-  --dart-define=ADMOB_REWARDED_ANDROID=ca-app-pub-xxxxxxxx/yyyyyyyy   # Play 스토어 (.aab)
-flutter build ipa --release \
-  --dart-define=ADMOB_REWARDED_IOS=ca-app-pub-xxxxxxxx/zzzzzzzz       # App Store (macOS)
+  --dart-define=ADMOB_REWARDED_ANDROID=ca-app-pub-xxxxxxxx/yyyyyyyy
 ```
 
 **Android 서명 키** (한 번만, 키 파일과 비밀번호는 절대 잃어버리면 안 됨):
@@ -140,21 +150,17 @@ dart run flutter_launcher_icons
 dart run flutter_native_splash:create
 ```
 
-**스토어 등록 자료**: `docs/store_listing.md` (설명 문구, 등급, 데이터 보안 답변), `docs/privacy_policy.md` (개인정보처리방침 초안), `docs/screenshots/` (1080x2160 스크린샷)
+**스토어 등록 자료**: `docs/store_listing.md` (설명 문구, 등급, 데이터 보안 답변), `docs/privacy_policy.md` (개인정보처리방침 초안), `docs/screenshots/android` (1080x2160), `docs/screenshots/iphone` (1320x2868)
 
-## 출시 전 할 일 (본인 계정이 필요한 것)
+## 출시 전 할 일
 
-- [ ] **AdMob**: 앱 등록 → 앱 ID 를 `android/gradle.properties` 의 `admobAppId`, `ios/Flutter/*.xcconfig` 의 `ADMOB_APP_ID` 에 입력 → 보상형 광고 단위 ID 를 빌드 때 `--dart-define` 으로 전달
-- [ ] **인앱 상품 등록**: Play Console / App Store Connect 에 `no_ads`, `permanent_double`, `starter_pack` 을 **비소모성**으로 등록 (가격은 스토어 값이 자동 표시됨)
-- [ ] **번들 ID**: 현재 `com.raisepick.raise_pick` → 본인 도메인으로 변경 (스토어 등록 후에는 못 바꿈)
-- [ ] **Android 서명 키** 생성 (위 참고)
-- [ ] **iOS**: macOS + Xcode 에서 팀 선택, `cd ios && pod install`, Archive
-- [ ] **개인정보처리방침** 빈칸 채워 웹에 공개 → 주소를 스토어에 등록
-- [ ] **분석**: Firebase 프로젝트 생성 → `flutterfire configure` → `firebase_analytics` 로 `Analytics` 구현 → `main.dart` 의 `DebugAnalytics()` 교체 (이벤트 이름은 이미 코드에 있음)
-- [ ] **리더보드**: Game Center / Play Games 에 리더보드(최고 층) 등록 → `games_services` 로 `Leaderboard` 구현 → `GameController(leaderboard: ...)` 로 전달
-- [ ] **클라우드 저장**(선택): 지금은 백업 코드로 대체. Play Games 저장 게임 또는 Firebase 로 확장 가능
-- [ ] **실기기 확인**: 광고(테스트 광고), 결제(라이선스 테스터 / TestFlight 샌드박스), 알림 권한과 예약 알림
-- [ ] **영수증 서버 검증**(선택): 매출이 커지면 결제 영수증을 서버에서 확인
+[`docs/release_guide.md`](docs/release_guide.md) 참고 (iOS 시크릿 복사 → TestFlight → 인앱 상품 → AdMob → 개인정보처리방침 → 심사, Android 업로드 키 → Play Console).
+
+코드로 더 붙일 수 있는 것 (계정 필요):
+- **분석**: Firebase 프로젝트 생성 → `flutterfire configure` → `firebase_analytics` 로 `Analytics` 구현 → `main.dart` 의 `DebugAnalytics()` 교체 (이벤트 이름은 이미 코드에 있음)
+- **리더보드**: Game Center / Play Games 에 리더보드(최고 층) 등록 → `games_services` 로 `Leaderboard` 구현 → `GameController(leaderboard: ...)` 로 전달
+- **클라우드 저장**: 지금은 백업 코드로 대체
+- **영수증 서버 검증**: 매출이 커지면
 
 ## 라이선스
 

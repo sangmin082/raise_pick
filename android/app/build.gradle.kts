@@ -26,7 +26,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.raisepick.raise_pick"
+        applicationId = "com.raisepick.game"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -40,7 +40,7 @@ android {
 
         // AdMob 앱 ID: android/gradle.properties 의 admobAppId. 기본값은 Google 테스트 앱 ID.
         manifestPlaceholders["admobAppId"] =
-            (project.findProperty("admobAppId") as String?)
+            (project.findProperty("admobAppId") as String?)?.takeIf { it.isNotBlank() }
                 ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
