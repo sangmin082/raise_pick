@@ -6,6 +6,9 @@ import '../data/balance.dart';
 import '../game/game_controller.dart';
 import '../game/save_service.dart';
 import '../services/monetization.dart';
+import '../services/notifications.dart';
+import '../services/sound.dart';
+import 'dialogs.dart';
 import 'mine_view.dart';
 import 'painters.dart';
 import 'panels/miner_panel.dart';
@@ -20,6 +23,8 @@ class GameScreen extends StatefulWidget {
   final SaveService saves;
   final AdService ads;
   final StoreService store;
+  final SoundService sound;
+  final NotificationService notifications;
 
   const GameScreen({
     super.key,
@@ -27,6 +32,8 @@ class GameScreen extends StatefulWidget {
     required this.saves,
     required this.ads,
     required this.store,
+    required this.sound,
+    required this.notifications,
   });
 
   @override
@@ -39,15 +46,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Timer? _autosave;
   StreamSubscription<GameEvent>? _sub;
 
+  /// 대화상자가 겹치지 않도록 하나씩 차례로 띄운다.
+  Future<void> _dialogs = Future.value();
+
   GameController get game => widget.game;
+  SoundService get sound => widget.sound;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    sound.sfxOn = game.state.sound;
+    sound.musicOn = game.state.music;
     _autosave = Timer.periodic(const Duration(seconds: 15), (_) => _save());
     _sub = game.events.listen(_onEvent);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showOfflineIfAny());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _welcomeBack());
   }
 
   @override
@@ -58,19 +71,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _queue(Future<void> Function() show) {
+    _dialogs = _dialogs.then((_) async {
+      if (mounted) await show();
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.paused:
-      case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
         _save();
+        sound.stopMusic();
+        if (game.state.notifications) {
+          widget.notifications.scheduleAway(
+            offlineFullAt: game.offlineFullAt,
+            loginPending: game.loginAvailable,
+          );
+        }
+      case AppLifecycleState.inactive:
+        _save();
       case AppLifecycleState.resumed:
+        widget.notifications.cancelAll();
         game.pendingOffline = game.computeOfflineReward();
         game.markSeen();
         game.refreshQuests();
-        _showOfflineIfAny();
+        sound.startMusic();
+        _welcomeBack();
     }
   }
 
@@ -79,12 +108,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return widget.saves.save(game.state);
   }
 
-  void _toast(String text, {Color? color}) {
+  void _toast(String text, {Color? color, IconData? icon}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(text),
+        content: Row(children: [
+          if (icon != null) ...[Icon(icon, color: Colors.white), const SizedBox(width: 8)],
+          Expanded(child: Text(text)),
+        ]),
         backgroundColor: color,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
@@ -95,20 +127,30 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     switch (e) {
       case AchievementEvent(:final achievement):
         _toast('업적 달성: ${achievement.name} (공격력 +3%)',
-            color: Colors.amber.shade800);
+            color: Colors.amber.shade800, icon: Icons.emoji_events);
       case BossFailedEvent():
+        sound.play(Sfx.fail);
         _toast('보스에게 졌어요! 강화하고 다시 도전하세요 (자동 진행 꺼짐)',
             color: Colors.red.shade700);
       case EvolvedEvent(:final tier):
-        _showEvolved(tier);
-      case RockBrokenEvent():
-      case FloorChangedEvent():
+        sound.play(Sfx.fanfare);
+        _queue(() => _showEvolved(tier));
+      case RelicDropEvent(:final relic, :final level):
+        sound.play(Sfx.fanfare);
+        _queue(() => showRelicDialog(context, relic, level));
+      case PrestigeHintEvent():
+        _queue(() async {
+          if (await showPrestigeHint(context, game, e)) _save();
+        });
+      case GoalReadyEvent():
+        sound.play(Sfx.coin, volume: 0.6);
+      default:
         break;
     }
   }
 
-  void _showEvolved(int tier) {
-    showDialog(
+  Future<void> _showEvolved(int tier) {
+    return showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('진화 성공!', textAlign: TextAlign.center),
@@ -120,8 +162,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 height: 140,
                 child: CustomPaint(painter: PickaxePainter(tier))),
             const SizedBox(height: 12),
-            Text(Balance.tiers[tier].name,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            Text(Balance.tiers[tier].name, style: const TextStyle(fontSize: 22)),
             Text('공격력 x${Balance.tierMultiplier.toStringAsFixed(0)}'),
           ],
         ),
@@ -133,10 +174,28 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _showOfflineIfAny() async {
+  /// 앱을 켜거나 돌아왔을 때: 오프라인 보상 → 출석 보상 순서.
+  void _welcomeBack() {
     final reward = game.pendingOffline;
-    if (reward == null || !mounted) return;
-    game.pendingOffline = null;
+    if (reward != null) {
+      game.pendingOffline = null;
+      _queue(() => _showOffline(reward));
+    }
+    if (game.loginAvailable) {
+      _queue(() async {
+        if (!game.loginAvailable) return;
+        final claim = await showLoginDialog(context, game);
+        if (claim == null) return;
+        sound.play(Sfx.sparkle);
+        if (!claim.gold.isZero) {
+          _toast('출석 보상: 골드 +${claim.gold.format()}', icon: Icons.monetization_on);
+        }
+        _save();
+      });
+    }
+  }
+
+  Future<void> _showOffline(OfflineReward reward) async {
     final choice = await showDialog<int>(
       context: context,
       barrierDismissible: false,
@@ -168,6 +227,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       mult = 2;
     }
     game.claimOffline(reward, multiplier: mult);
+    sound.play(Sfx.coin);
+    _save();
+  }
+
+  void _claimGoal() {
+    final wasIndex = game.state.goalIndex;
+    final reward = game.goalReward;
+    game.claimGoal();
+    sound.play(Sfx.sparkle, volume: 0.7);
+    if (!reward.isZero) _toast('목표 달성! 골드 +${reward.format()}', icon: Icons.flag);
+    // 첫 보스를 잡고 게임에 익숙해졌을 때 한 번만 알림 허용을 묻는다
+    if (wasIndex == 6 &&
+        widget.notifications.supported &&
+        !game.state.notificationsAsked) {
+      game.state.notificationsAsked = true;
+      _queue(() => _setNotifications(true, ask: true));
+    }
+  }
+
+  Future<void> _setNotifications(bool on, {bool ask = false}) async {
+    if (on) {
+      if (ask && !await askNotifications(context)) return;
+      final granted = await widget.notifications.requestPermission();
+      game.update((s) => s.notifications = granted);
+      if (!granted) _toast('기기 설정에서 알림을 허용해 주세요');
+    } else {
+      game.update((s) => s.notifications = false);
+      await widget.notifications.cancelAll();
+    }
     _save();
   }
 
@@ -185,7 +273,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           children: [
             ListenableBuilder(
                 listenable: game, builder: (_, _) => _TopBar(game: game)),
-            Expanded(flex: 11, child: MineView(game: game)),
+            Expanded(
+              flex: 11,
+              child: MineView(
+                game: game,
+                sound: sound,
+                onChestOpened: (r) => _save(),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: game,
+              builder: (_, _) => GoalBanner(game: game, onClaim: _claimGoal),
+            ),
             Expanded(
               flex: 10,
               child: ListenableBuilder(
@@ -201,7 +300,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         builder: (_, _) => NavigationBar(
           height: 64,
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: (i) {
+            sound.play(Sfx.click);
+            setState(() => _tab = i);
+          },
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           destinations: [
             NavigationDestination(
@@ -216,7 +318,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               icon: Badge(
                   isLabelVisible: game.canPrestige,
                   child: const Icon(AppIcons.rune)),
-              label: '환생',
+              label: '환생·유물',
             ),
             NavigationDestination(
               icon: Badge(
@@ -248,7 +350,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             game: game,
             ads: widget.ads,
             store: widget.store,
-            onResetSave: _resetSave),
+            onResetSave: _resetSave,
+            onShare: () => showShareCard(context, game),
+            onBackup: () => showBackupDialog(context, game, _save),
+            onSound: (v) {
+              sound.sfxOn = v;
+              game.update((s) => s.sound = v);
+            },
+            onMusic: (v) {
+              sound.setMusic(v);
+              game.update((s) => s.music = v);
+            },
+            onNotifications: (v) => _setNotifications(v),
+            notificationsSupported: widget.notifications.supported,
+          ),
       };
 }
 
@@ -259,6 +374,12 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = game.state;
+    final chips = <Widget>[
+      if (game.isWeekend) const _Chip('주말 축제 골드 x2', Color(0xFF2E7D32)),
+      if (game.boostActive)
+        _Chip('x2 부스트 ${formatDuration(game.boostRemaining)}', Colors.deepOrange),
+      if (game.feverActive) const _Chip('피버!', Color(0xFFE65100)),
+    ];
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       color: const Color(0xFF1B1410),
@@ -283,24 +404,30 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          if (game.boostActive)
-            Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                  color: Colors.deepOrange,
-                  borderRadius: BorderRadius.circular(10)),
-              child: Text('x2 부스트 ${formatDuration(game.boostRemaining)}',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold)),
-            ),
-          if (s.runes > 0)
-            IconValue(AppIcons.rune, AppIcons.runeColor, '${s.runes}',
-                size: 18),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (s.runes > 0)
+                IconValue(AppIcons.rune, AppIcons.runeColor, '${s.runes}', size: 18),
+              ...chips.map((c) => Padding(padding: const EdgeInsets.only(top: 3), child: c)),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+class _Chip extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _Chip(this.text, this.color);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration:
+            BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 11)),
+      );
 }

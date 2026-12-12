@@ -35,3 +35,23 @@ class SaveService {
     await prefs.remove(_key);
   }
 }
+
+/// 기기 변경용 백업 코드. 서버 없이 복사·붙여넣기로 진행 상황을 옮긴다.
+class SaveCode {
+  static const _prefix = 'RP1:';
+
+  static String encode(GameState state) =>
+      _prefix + base64Url.encode(utf8.encode(jsonEncode(state.toJson())));
+
+  /// 잘못된 코드면 null.
+  static GameState? decode(String code) {
+    final text = code.trim();
+    if (!text.startsWith(_prefix)) return null;
+    try {
+      final json = utf8.decode(base64Url.decode(text.substring(_prefix.length)));
+      return GameState.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+}

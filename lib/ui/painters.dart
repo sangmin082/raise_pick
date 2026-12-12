@@ -62,8 +62,12 @@ class RockPainter extends CustomPainter {
   final double damageRatio; // 0 = 멀쩡, 1 = 부서지기 직전
   final bool boss;
   final double flash; // 맞았을 때 하얗게 번쩍임 0..1
+  final bool golden;
+  final double time; // 반짝임 애니메이션용 (초)
 
   RockPainter({
+    this.golden = false,
+    this.time = 0,
     required this.biome,
     required this.seed,
     required this.damageRatio,
@@ -94,6 +98,15 @@ class RockPainter extends CustomPainter {
       Paint()..color = Colors.black.withValues(alpha: 0.35),
     );
 
+    if (golden) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFFFFD54F)
+              .withValues(alpha: 0.45 + 0.25 * math.sin(time * 6))
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22),
+      );
+    }
     if (boss) {
       canvas.drawPath(
         path,
@@ -111,8 +124,10 @@ class RockPainter extends CustomPainter {
           center: const Alignment(-0.4, -0.5),
           radius: 1.0,
           colors: [
-            Color.lerp(biome.rockLight, Colors.white, 0.15)!,
-            biome.rockDark,
+            golden
+                ? const Color(0xFFFFF3B0)
+                : Color.lerp(biome.rockLight, Colors.white, 0.15)!,
+            golden ? const Color(0xFFD99A00) : biome.rockDark,
           ],
         ).createShader(bounds),
     );
@@ -181,6 +196,8 @@ class RockPainter extends CustomPainter {
 
     if (boss) _paintBossFace(canvas, center, radius);
 
+    if (golden) _paintSparkles(canvas, center, radius);
+
     if (flash > 0) {
       canvas.drawPath(
           path, Paint()..color = Colors.white.withValues(alpha: 0.35 * flash));
@@ -223,14 +240,40 @@ class RockPainter extends CustomPainter {
       old.seed != seed ||
       old.flash != flash ||
       old.boss != boss ||
-      old.biome != biome;
+      old.biome != biome ||
+      old.golden != golden ||
+      (golden && old.time != time);
+
+  void _paintSparkles(Canvas canvas, Offset c, double r) {
+    final p = Paint()..color = Colors.white;
+    for (var i = 0; i < 5; i++) {
+      final phase = (time * 1.5 + i * 0.37) % 1.0;
+      final a = i * 2.4 + time * 0.3;
+      final pos = c + Offset(math.cos(a), math.sin(a)) * r * (0.3 + 0.5 * ((i * 0.29) % 1));
+      final s = r * 0.08 * math.sin(phase * math.pi);
+      final star = Path()
+        ..moveTo(pos.dx, pos.dy - s)
+        ..lineTo(pos.dx + s * 0.25, pos.dy - s * 0.25)
+        ..lineTo(pos.dx + s, pos.dy)
+        ..lineTo(pos.dx + s * 0.25, pos.dy + s * 0.25)
+        ..lineTo(pos.dx, pos.dy + s)
+        ..lineTo(pos.dx - s * 0.25, pos.dy + s * 0.25)
+        ..lineTo(pos.dx - s, pos.dy)
+        ..lineTo(pos.dx - s * 0.25, pos.dy - s * 0.25)
+        ..close();
+      canvas.drawPath(star, p);
+    }
+  }
 }
 
 /// 곡괭이. 손잡이 끝(좌하단)을 기준으로 회전시키기 좋게 그린다.
 /// 캔버스 기준: 손잡이 끝이 (0.15w, 0.9h), 머리가 위쪽.
 class PickaxePainter extends CustomPainter {
   final int tier;
-  PickaxePainter(this.tier);
+
+  /// 스킨 색 (null 이면 진화 단계 색). 2개면 밝은색·어두운색, 3개 이상이면 무지개.
+  final List<Color>? skin;
+  PickaxePainter(this.tier, {this.skin});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -279,8 +322,14 @@ class PickaxePainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color.lerp(t.head, Colors.white, 0.35)!, t.head, t.headDark],
-          stops: const [0, 0.45, 1],
+          colors: skin != null && skin!.length > 2
+              ? skin!
+              : [
+                  Color.lerp(skin?.first ?? t.head, Colors.white, 0.35)!,
+                  skin?.first ?? t.head,
+                  skin?.last ?? t.headDark,
+                ],
+          stops: skin != null && skin!.length > 2 ? null : const [0, 0.45, 1],
         ).createShader(Offset.zero & size),
     );
     canvas.drawPath(
@@ -299,9 +348,9 @@ class PickaxePainter extends CustomPainter {
       Paint()..color = const Color(0xFF5D4037),
     );
     // 고등급 반짝이
-    if (tier >= 4) {
+    if (tier >= 4 || skin != null) {
       final glow = Paint()
-        ..color = t.head.withValues(alpha: 0.8)
+        ..color = (skin?.first ?? t.head).withValues(alpha: 0.8)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
       canvas.drawCircle(Offset(w * 0.80, h * 0.12), w * 0.03, glow);
       canvas.drawCircle(Offset(w * 0.95, h * 0.58), w * 0.025, glow);
@@ -309,7 +358,8 @@ class PickaxePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PickaxePainter old) => old.tier != tier;
+  bool shouldRepaint(PickaxePainter old) =>
+      old.tier != tier || old.skin != skin;
 }
 
 /// 데미지 숫자와 파편 이펙트.
@@ -375,4 +425,50 @@ class EffectsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(EffectsPainter old) => true;
+}
+
+
+/// 보물 상자.
+class ChestPainter extends CustomPainter {
+  final double time;
+  ChestPainter(this.time);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // 빛
+    canvas.drawCircle(
+      Offset(w / 2, h / 2),
+      w * (0.55 + 0.05 * math.sin(time * 8)),
+      Paint()
+        ..color = const Color(0xFFFFE082).withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+    final body = RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.1, h * 0.45, w * 0.8, h * 0.45), Radius.circular(w * 0.06));
+    canvas.drawRRect(body, Paint()..color = const Color(0xFF8D5524));
+    final lid = Path()
+      ..moveTo(w * 0.1, h * 0.47)
+      ..lineTo(w * 0.1, h * 0.32)
+      ..quadraticBezierTo(w * 0.5, h * 0.05, w * 0.9, h * 0.32)
+      ..lineTo(w * 0.9, h * 0.47)
+      ..close();
+    canvas.drawPath(lid, Paint()..color = const Color(0xFFA86A32));
+    final gold = Paint()..color = const Color(0xFFFFC94A);
+    canvas.drawRect(Rect.fromLTWH(w * 0.1, h * 0.44, w * 0.8, h * 0.06), gold);
+    canvas.drawRect(Rect.fromLTWH(w * 0.44, h * 0.2, w * 0.12, h * 0.7), gold);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.4, h * 0.45, w * 0.2, h * 0.17),
+            Radius.circular(w * 0.03)),
+        Paint()..color = const Color(0xFFFFE082));
+    final outline = Paint()
+      ..color = Colors.black.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.03;
+    canvas.drawRRect(body, outline);
+    canvas.drawPath(lid, outline);
+  }
+
+  @override
+  bool shouldRepaint(ChestPainter old) => old.time != time;
 }

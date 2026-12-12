@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/balance.dart';
+import '../../data/content.dart';
 import '../../game/game_controller.dart';
 import '../widgets.dart';
 
@@ -63,6 +64,27 @@ class PrestigePanel extends StatelessWidget {
             ),
           ),
         ),
+        SectionHeader('유물 ${s.relics.length} / ${relics.length}종 (환생해도 유지)',
+            icon: Icons.museum),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+              '보스를 처치하면 ${(relicDropChance * 100).round()}% 확률로 유물을 얻어요 '
+              '(첫 보스는 확정, 12종 모두 같은 확률, 같은 유물은 레벨업, 최대 Lv.$relicMaxLevel)',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+          child: GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+            childAspectRatio: 0.82,
+            children: [for (final r in relics) _relicTile(context, r)],
+          ),
+        ),
         const SectionHeader('룬 스킬 (영구)', icon: AppIcons.rune),
         for (final skill in Balance.runeSkills) _skillTile(skill),
       ],
@@ -82,6 +104,39 @@ class PrestigePanel extends StatelessWidget {
       buttonIcon: maxed ? null : AppIcons.rune,
       enabled: !maxed && game.state.runes >= cost,
       onPressed: () => game.buyRuneSkill(skill),
+    );
+  }
+
+  Widget _relicTile(BuildContext context, RelicDef r) {
+    final level = game.state.relic(r.id);
+    final owned = level > 0;
+    return Tooltip(
+      triggerMode: TooltipTriggerMode.tap,
+      message: owned
+          ? '${r.name} Lv.$level\n레벨당 ${r.perLevel}'
+          : '아직 발견하지 못한 유물',
+      child: Container(
+        decoration: BoxDecoration(
+          color: owned ? r.color.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: owned ? r.color.withValues(alpha: 0.6) : Colors.white12),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(owned ? r.icon : Icons.help_outline,
+                color: owned ? r.color : Colors.white24, size: 28),
+            const SizedBox(height: 4),
+            Text(owned ? r.name : '???',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11)),
+            if (owned)
+              Text('Lv.$level', style: TextStyle(fontSize: 11, color: r.color)),
+          ],
+        ),
+      ),
     );
   }
 

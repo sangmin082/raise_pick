@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raise_pick/core/big_number.dart';
 import 'package:raise_pick/data/balance.dart';
+import 'package:raise_pick/data/content.dart';
 import 'package:raise_pick/game/game_controller.dart';
 
 const double tapsPerSecond = 5;
@@ -88,6 +89,12 @@ class Sim {
       if (buyAcc >= 1) {
         buyAcc = 0;
         for (var i = 0; i < 50 && buyBest(); i++) {}
+        // 실제 플레이어처럼: 스킬 사용, 상자 열기, 목표 보상 받기
+        for (final sk in skills) {
+          g.useSkill(sk);
+        }
+        if (g.chestVisible) g.openChest();
+        if (g.goalComplete && g.goal.rewardRocks > 0) g.claimGoal();
       }
       // 보스에게 지면 60초 파밍 후 재도전
       retryAcc += dt;
@@ -122,6 +129,9 @@ void main() {
     expect(floors[10]!, greaterThanOrEqualTo(15));
     expect(floors[180]!, greaterThanOrEqualTo(Balance.prestigeMinFloor));
     expect(floors[30]!, lessThan(150));
+    // 30분 이후에도 멈추지 않고 계속 내려가야 한다 (지루한 구간 방지)
+    expect(floors[60]!, greaterThan(floors[30]!));
+    expect(floors[120]!, greaterThan(floors[60]!));
   });
 
   test('second run is faster with runes', () {

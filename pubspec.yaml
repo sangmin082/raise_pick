@@ -36,6 +36,10 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.6
+  audioplayers: ^6.8.1
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -58,6 +62,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/sounds/
 
   # 한글 폰트: BM JUA (SIL Open Font License 1.1, assets/fonts/OFL.txt)
   fonts:

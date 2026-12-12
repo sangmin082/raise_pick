@@ -11,7 +11,7 @@ class Balance {
 
   // ------------------------------------------------------------ 곡괭이 강화
   static const double pickBaseCost = 10;
-  static const double pickCostGrowth = 1.085;
+  static const double pickCostGrowth = 1.087;
 
   /// 강화 레벨 [level] 에서 다음 레벨로 올리는 비용.
   static BigNumber pickUpgradeCost(int level) =>
@@ -97,8 +97,8 @@ class Balance {
 
   static bool isBossFloor(int floor) => floor % bossEvery == 0;
 
-  static const double rockHpGrowth = 1.21;
-  static const double rockGoldGrowth = 1.145;
+  static const double rockHpGrowth = 1.255;
+  static const double rockGoldGrowth = 1.147;
 
   static BigNumber rockHp(int floor) {
     final hp = BigNumber.pow(rockHpGrowth, floor - 1).times(10);

@@ -1,27 +1,56 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'game/game_controller.dart';
 import 'game/save_service.dart';
+import 'services/analytics.dart';
 import 'services/monetization.dart';
+import 'services/notifications.dart';
+import 'services/sound.dart';
 import 'ui/game_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
+  final analytics = DebugAnalytics();
   final saves = SaveService();
-  final game = GameController();
+  final game = GameController(analytics: analytics);
   final saved = await saves.load();
   if (saved != null) game.loaded(saved);
+  analytics.log('session_start', {
+    'returning': saved != null ? 1 : 0,
+    'best_floor': game.state.stats.bestFloorEver,
+  });
 
-  runApp(RaisePickApp(game: game, saves: saves));
+  final sound = SoundService();
+  final notifications = NotificationService();
+  // 소리·알림 준비는 첫 화면을 막지 않도록 기다리지 않는다
+  unawaited(sound.init());
+  unawaited(notifications.init());
+
+  runApp(RaisePickApp(
+    game: game,
+    saves: saves,
+    sound: sound,
+    notifications: notifications,
+  ));
 }
 
 class RaisePickApp extends StatelessWidget {
   final GameController game;
   final SaveService saves;
-  const RaisePickApp({super.key, required this.game, required this.saves});
+  final SoundService sound;
+  final NotificationService notifications;
+  const RaisePickApp({
+    super.key,
+    required this.game,
+    required this.saves,
+    required this.sound,
+    required this.notifications,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +80,8 @@ class RaisePickApp extends StatelessWidget {
         saves: saves,
         ads: MockAdService(),
         store: MockStoreService(),
+        sound: sound,
+        notifications: notifications,
       ),
     );
   }

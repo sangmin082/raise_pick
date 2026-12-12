@@ -10,6 +10,11 @@ class Stats {
   int bossesDefeated = 0;
   int prestigeCount = 0;
   int upgradesBought = 0;
+  int goldenRocks = 0;
+  int chestsOpened = 0;
+  int fevers = 0;
+  int skillsUsed = 0;
+  int loginDays = 0;
   BigNumber totalGoldEarned = BigNumber.zero;
 
   Map<String, dynamic> toJson() => {
@@ -20,6 +25,11 @@ class Stats {
         'bossesDefeated': bossesDefeated,
         'prestigeCount': prestigeCount,
         'upgradesBought': upgradesBought,
+        'goldenRocks': goldenRocks,
+        'chestsOpened': chestsOpened,
+        'fevers': fevers,
+        'skillsUsed': skillsUsed,
+        'loginDays': loginDays,
         'totalGoldEarned': totalGoldEarned.serialize(),
       };
 
@@ -31,6 +41,11 @@ class Stats {
     ..bossesDefeated = j['bossesDefeated'] ?? 0
     ..prestigeCount = j['prestigeCount'] ?? 0
     ..upgradesBought = j['upgradesBought'] ?? 0
+    ..goldenRocks = j['goldenRocks'] ?? 0
+    ..chestsOpened = j['chestsOpened'] ?? 0
+    ..fevers = j['fevers'] ?? 0
+    ..skillsUsed = j['skillsUsed'] ?? 0
+    ..loginDays = j['loginDays'] ?? 0
     ..totalGoldEarned = BigNumber.parse(j['totalGoldEarned'] ?? '0');
 }
 
@@ -89,15 +104,35 @@ class GameState {
   int maxFloor = 1; // 이번 회차에서 해금된 최고 층
   int rocksBrokenOnFloor = 0;
   BigNumber rockHp = Balance.rockHp(1);
+  bool rockGolden = false;
   bool autoAdvance = true;
 
   // 환생
   Map<String, int> runeSkills = {};
 
-  // 업적·퀘스트
+  // 업적·퀘스트·목표
   Set<String> achievements = {};
   String questDate = '';
   List<Quest> quests = [];
+  int goalIndex = 0;
+  int endlessGoalTarget = 0;
+
+  // 유물 (id → 레벨, 환생해도 유지)
+  Map<String, int> relics = {};
+
+  // 스킬: 다시 쓸 수 있는 시각, 효과가 끝나는 시각
+  Map<String, DateTime> skillReadyAt = {};
+  Map<String, DateTime> skillActiveUntil = {};
+
+  // 출석
+  int loginIndex = 0; // 0..6, 다음에 받을 날
+  String lastLoginDate = '';
+
+  // 환생 안내를 이번 회차에 보여줬는지
+  bool prestigeHintShown = false;
+
+  // 꾸미기
+  String skin = 'tier';
 
   // 부스트·구매
   DateTime? boostUntil;
@@ -106,11 +141,30 @@ class GameState {
 
   // 설정
   bool haptics = true;
+  bool sound = true;
+  bool music = true;
+  bool notifications = false;
+  bool notificationsAsked = false;
 
   Stats stats = Stats();
   DateTime lastSeen = DateTime.now();
 
   int runeSkill(String id) => runeSkills[id] ?? 0;
+  int relic(String id) => relics[id] ?? 0;
+
+  static Map<String, String> _times(Map<String, DateTime> m) =>
+      m.map((k, v) => MapEntry(k, v.toIso8601String()));
+
+  static Map<String, DateTime> _parseTimes(dynamic raw) {
+    final out = <String, DateTime>{};
+    if (raw is Map) {
+      raw.forEach((k, v) {
+        final t = DateTime.tryParse('$v');
+        if (t != null) out['$k'] = t;
+      });
+    }
+    return out;
+  }
 
   Map<String, dynamic> toJson() => {
         'version': 1,
@@ -125,7 +179,21 @@ class GameState {
         'maxFloor': maxFloor,
         'rocksBrokenOnFloor': rocksBrokenOnFloor,
         'rockHp': rockHp.serialize(),
+        'rockGolden': rockGolden,
         'autoAdvance': autoAdvance,
+        'goalIndex': goalIndex,
+        'endlessGoalTarget': endlessGoalTarget,
+        'relics': relics,
+        'skillReadyAt': _times(skillReadyAt),
+        'skillActiveUntil': _times(skillActiveUntil),
+        'loginIndex': loginIndex,
+        'lastLoginDate': lastLoginDate,
+        'prestigeHintShown': prestigeHintShown,
+        'skin': skin,
+        'sound': sound,
+        'music': music,
+        'notifications': notifications,
+        'notificationsAsked': notificationsAsked,
         'runeSkills': runeSkills,
         'achievements': achievements.toList(),
         'questDate': questDate,
@@ -155,7 +223,21 @@ class GameState {
     s.maxFloor = j['maxFloor'] ?? 1;
     s.rocksBrokenOnFloor = j['rocksBrokenOnFloor'] ?? 0;
     s.rockHp = BigNumber.parse(j['rockHp'] ?? Balance.rockHp(s.floor).serialize());
+    s.rockGolden = j['rockGolden'] ?? false;
     s.autoAdvance = j['autoAdvance'] ?? true;
+    s.goalIndex = j['goalIndex'] ?? 0;
+    s.endlessGoalTarget = j['endlessGoalTarget'] ?? 0;
+    s.relics = Map<String, int>.from(j['relics'] ?? {});
+    s.skillReadyAt = _parseTimes(j['skillReadyAt']);
+    s.skillActiveUntil = _parseTimes(j['skillActiveUntil']);
+    s.loginIndex = (j['loginIndex'] ?? 0) % 7;
+    s.lastLoginDate = j['lastLoginDate'] ?? '';
+    s.prestigeHintShown = j['prestigeHintShown'] ?? false;
+    s.skin = j['skin'] ?? 'tier';
+    s.sound = j['sound'] ?? true;
+    s.music = j['music'] ?? true;
+    s.notifications = j['notifications'] ?? false;
+    s.notificationsAsked = j['notificationsAsked'] ?? false;
     s.runeSkills = Map<String, int>.from(j['runeSkills'] ?? {});
     s.achievements = Set<String>.from(j['achievements'] ?? []);
     s.questDate = j['questDate'] ?? '';
