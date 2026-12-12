@@ -12,11 +12,12 @@ class _FakeClock {
   DateTime call() => now;
 }
 
-GameController _game({GameState? state, _FakeClock? clock}) => GameController(
-      state: state,
-      random: math.Random(1),
-      now: (clock ?? _FakeClock()).call,
-    );
+GameController _game({GameState? state, _FakeClock? clock}) {
+  final c = clock ?? _FakeClock();
+  // 새 GameState 는 실제 시계로 lastSeen 을 찍으므로 테스트 시계에 맞춘다
+  final s = (state ?? GameState())..lastSeen = c.now;
+  return GameController(state: s, random: math.Random(1), now: c.call);
+}
 
 void main() {
   test('tapping breaks rocks and earns gold', () {

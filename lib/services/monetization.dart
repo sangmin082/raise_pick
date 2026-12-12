@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
+import '../ui/style.dart';
 
 /// 보상형 광고. 모바일은 [AdMobService], 웹·개발용은 [MockAdService].
 abstract class AdService {
@@ -63,11 +64,11 @@ class _MockAdDialogState extends State<_MockAdDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        GameButton.secondary(
           onPressed: () => Navigator.pop(context, false),
           child: const Text('닫기'),
         ),
-        FilledButton(
+        GameButton(
           onPressed: _left > 0 ? null : () => Navigator.pop(context, true),
           child: const Text('보상 받기'),
         ),
@@ -150,10 +151,10 @@ class MockStoreService extends StoreService {
         title: Text('${product.title} 구매 (테스트)'),
         content: Text('실제 결제는 이루어지지 않아요.\n${product.description}'),
         actions: [
-          TextButton(
+          GameButton.secondary(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('취소')),
-          FilledButton(
+          GameButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: Text('${product.price} 구매')),
         ],

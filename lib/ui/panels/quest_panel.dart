@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../art_icons.dart';
 
 import '../../data/achievements.dart';
 import '../../data/balance.dart';
@@ -77,13 +78,7 @@ class QuestPanel extends StatelessWidget {
   Widget _achievement(Achievement a, bool done) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 5, 14, 5),
         child: Row(children: [
-          Opacity(
-            opacity: done ? 1 : 0.35,
-            child: Icon(Icons.emoji_events,
-                size: 22,
-                color: done ? Pal.lamp : Pal.textDim,
-                shadows: const [Shadow(color: Pal.edge, offset: Offset(0, 2))]),
-          ),
+          ArtIcon('trophy', size: 24, dim: !done),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

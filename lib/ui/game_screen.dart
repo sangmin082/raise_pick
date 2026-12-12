@@ -8,6 +8,7 @@ import '../game/save_service.dart';
 import '../services/monetization.dart';
 import '../services/notifications.dart';
 import '../services/sound.dart';
+import 'art_icons.dart';
 import 'dialogs.dart';
 import 'mine_view.dart';
 import 'painters.dart';
@@ -169,7 +170,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          FilledButton(
+          GameButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('좋아!')),
         ],
       ),
@@ -214,9 +215,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          TextButton(
+          GameButton.secondary(
               onPressed: () => Navigator.pop(ctx, 1), child: const Text('받기')),
-          FilledButton(
+          GameButton(
               onPressed: () => Navigator.pop(ctx, 2),
               child: Text(game.state.noAds ? '2배 받기' : '광고 보고 2배')),
         ],
@@ -314,8 +315,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               CustomPaint(painter: PickaxePainter(game.state.pickTier)),
               game.canEvolve,
             ),
-            const _TabSpec('광부', GlyphIcon(Glyph.helmet, size: 28), false),
-            _TabSpec('환생·유물', const RuneIcon(size: 26), game.canPrestige),
+            const _TabSpec('광부', ArtIcon('miner1', size: 28), false),
+            _TabSpec('환생·유물', const ArtIcon('runestone', size: 28), game.canPrestige),
             _TabSpec(
               '퀘스트',
               const GlyphIcon(Glyph.scroll, size: 28),

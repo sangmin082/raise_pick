@@ -154,11 +154,11 @@ class ShopPanel extends StatelessWidget {
                 title: const Text('정말 초기화할까요?'),
                 content: const Text('되돌릴 수 없어요.'),
                 actions: [
-                  TextButton(
+                  GameButton.secondary(
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text('취소')),
-                  FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Pal.ruby, foregroundColor: Pal.text),
+                  GameButton(
+                      color: Pal.ruby,
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('초기화')),
                 ],

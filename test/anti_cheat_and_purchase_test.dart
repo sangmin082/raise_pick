@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:raise_pick/game/game_controller.dart';
+import 'package:raise_pick/game/game_state.dart';
 import 'package:raise_pick/services/monetization.dart';
 
 class _Clock {
@@ -9,8 +10,8 @@ class _Clock {
   DateTime call() => now;
 }
 
-GameController _game(_Clock c) =>
-    GameController(random: math.Random(1), now: c.call);
+GameController _game(_Clock c) => GameController(
+    state: GameState()..lastSeen = c.now, random: math.Random(1), now: c.call);
 
 void main() {
   test('rolling the clock forward then back does not repeat offline reward',

@@ -882,3 +882,97 @@ class IronPlatePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
+
+/// 대화창·한 줄 배치용 두툼한 버튼 (내용 크기에 맞춰짐).
+/// FilledButton / TextButton 자리에 그대로 쓴다.
+class GameButton extends StatefulWidget {
+  final VoidCallback? onPressed;
+  final Widget child;
+  final Color color;
+  final bool secondary;
+  const GameButton(
+      {super.key, required this.onPressed, required this.child, this.color = Pal.lamp})
+      : secondary = false;
+
+  const GameButton.secondary({super.key, required this.onPressed, required this.child})
+      : color = Pal.slabHi,
+        secondary = true;
+
+  GameButton.icon(
+      {super.key,
+      required this.onPressed,
+      required Widget icon,
+      required Widget label,
+      this.color = Pal.lamp,
+      this.secondary = false})
+      : child = Row(mainAxisSize: MainAxisSize.min, children: [
+          icon,
+          const SizedBox(width: 6),
+          Flexible(child: label),
+        ]);
+
+  @override
+  State<GameButton> createState() => _GameButtonState();
+}
+
+class _GameButtonState extends State<GameButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final face = enabled ? widget.color : Pal.stone;
+    final fg = !enabled
+        ? Pal.textDim
+        : widget.secondary || face.computeLuminance() < 0.25
+            ? Pal.text
+            : Pal.ink;
+    final lip = Color.lerp(face, Pal.edge, 0.45)!;
+    return GestureDetector(
+      onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: enabled
+          ? (_) {
+              setState(() => _down = false);
+              widget.onPressed!();
+            }
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Transform.translate(
+          offset: Offset(0, _down ? 3 : 0),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40, minWidth: 64),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: face,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: Pal.edge, width: 2),
+              boxShadow: _down
+                  ? const [BoxShadow(color: Pal.edge, offset: Offset(0, 1), blurRadius: 0)]
+                  : [
+                      BoxShadow(color: lip, offset: const Offset(0, 3), blurRadius: 0),
+                      const BoxShadow(color: Pal.edge, offset: Offset(0, 5), blurRadius: 0),
+                    ],
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border(
+                  top: BorderSide(
+                      color: Colors.white.withValues(alpha: enabled ? 0.3 : 0.06),
+                      width: 2)),
+            ),
+            child: DefaultTextStyle(
+              style: TextStyle(fontFamily: 'Jua', fontSize: 15, color: fg),
+              textAlign: TextAlign.center,
+              child: IconTheme(
+                data: IconThemeData(color: fg, size: 18),
+                child: Center(widthFactor: 1, heightFactor: 1, child: widget.child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

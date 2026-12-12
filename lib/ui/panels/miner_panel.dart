@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../art_icons.dart';
 
 import '../../data/balance.dart';
 import '../../game/game_controller.dart';
@@ -57,7 +58,7 @@ class MinerPanel extends StatelessWidget {
     final cost = game.minerCost(i);
     if (!unlocked) {
       return UpgradeTile(
-        leading: const TileIcon(Icons.lock, Pal.stone),
+        leading: const Socket(child: ArtIcon('lock', size: 28, dim: true)),
         title: '???',
         subtitle: '${Balance.miners[i - 1].name}을(를) 고용하면 해금',
         buttonLabel: goldLabel(cost),
@@ -71,7 +72,9 @@ class MinerPanel extends StatelessWidget {
     final next = Balance.minerDps(i, level + 1);
     final toMilestone = 25 - level % 25;
     return UpgradeTile(
-      leading: TileIcon(m.icon, _colors[i % _colors.length]),
+      leading: Socket(
+          tint: _colors[i % _colors.length],
+          child: ArtIcon(minerIconId(i), size: 34)),
       title: m.name,
       badge: 'Lv.$level',
       subtitle: level == 0

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'art_icons.dart';
 
 import '../core/big_number.dart';
 import '../data/balance.dart';
@@ -390,12 +391,10 @@ class _FeverGauge extends StatelessWidget {
     final flicker = (math.sin(time * 12) + 1) / 2;
     return Column(
       children: [
-        Icon(Icons.local_fire_department,
-            size: 22,
-            color: active
-                ? Color.lerp(Pal.lampDeep, const Color(0xFFFFE27A), flicker)
-                : Pal.textDim,
-            shadows: const [Shadow(color: Pal.edge, offset: Offset(0, 2))]),
+        Transform.scale(
+          scale: active ? 1 + flicker * 0.15 : 1,
+          child: ArtIcon('flame', size: 22, dim: !active && value < 0.5),
+        ),
         const SizedBox(height: 3),
         Container(
           width: 16,
@@ -521,9 +520,8 @@ class _SkillButton extends StatelessWidget {
                               child: Container(
                                   color: Pal.edge.withValues(alpha: 0.55)),
                             ),
-                          Icon(unlocked ? skill.icon : Icons.lock,
-                              color: unlocked ? Pal.ink : Pal.textDim,
-                              size: size * 0.5),
+                          ArtIcon(unlocked ? skill.id : 'lock',
+                              size: size * 0.62, dim: !unlocked),
                         ],
                       ),
                     ),

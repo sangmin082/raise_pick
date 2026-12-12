@@ -1,18 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import '../art_icons.dart';
 
 import '../../data/balance.dart';
 import '../../data/content.dart';
 import '../../game/game_controller.dart';
 import '../widgets.dart';
 
-const _skillIcons = {
-  'tap': Icons.back_hand,
-  'dps': Icons.groups,
-  'gold': Icons.savings,
-  'offline': Icons.bedtime,
-  'start': Icons.fast_forward,
-  'boss': Icons.timer,
-};
 
 class PrestigePanel extends StatelessWidget {
   final GameController game;
@@ -94,7 +87,7 @@ class PrestigePanel extends StatelessWidget {
     final maxed = game.runeSkillMaxed(skill);
     final cost = game.runeSkillCost(skill);
     return UpgradeTile(
-      leading: TileIcon(_skillIcons[skill.id] ?? AppIcons.rune, AppIcons.runeColor),
+      leading: Socket(tint: Pal.rune, child: ArtIcon('rune_${skill.id}', size: 32)),
       title: skill.name,
       badge: maxed ? 'MAX' : 'Lv.$level/${skill.maxLevel}',
       subtitle: '레벨당 ${skill.description}',
@@ -126,12 +119,7 @@ class PrestigePanel extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(owned ? r.icon : Icons.help_outline,
-                color: owned ? r.color : Pal.stone,
-                size: 28,
-                shadows: owned
-                    ? const [Shadow(color: Pal.edge, offset: Offset(0, 2))]
-                    : null),
+            ArtIcon(owned ? r.id : 'unknown', size: 32),
             const SizedBox(height: 4),
             Text(owned ? r.name : '???',
                 maxLines: 1,
@@ -152,10 +140,10 @@ class PrestigePanel extends StatelessWidget {
         title: const Text('환생할까요?'),
         content: Text('고대 룬 ${game.runesOnPrestige}개를 얻고 처음부터 다시 시작해요.'),
         actions: [
-          TextButton(
+          GameButton.secondary(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('취소')),
-          FilledButton(
+          GameButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('환생')),
         ],

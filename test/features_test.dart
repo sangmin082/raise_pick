@@ -15,12 +15,11 @@ class _Clock {
   void advance(Duration d) => now = now.add(d);
 }
 
-GameController _game({GameState? state, _Clock? clock, int seed = 1}) =>
-    GameController(
-      state: state,
-      random: math.Random(seed),
-      now: (clock ?? _Clock()).call,
-    );
+GameController _game({GameState? state, _Clock? clock, int seed = 1}) {
+  final c = clock ?? _Clock();
+  final s = (state ?? GameState())..lastSeen = c.now;
+  return GameController(state: s, random: math.Random(seed), now: c.call);
+}
 
 void main() {
   test('fast tapping fills fever, which triples tap damage then ends', () {

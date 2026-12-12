@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'art_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/balance.dart';
@@ -52,7 +53,7 @@ Future<LoginClaim?> showLoginDialog(BuildContext context, GameController game) {
         ),
       ),
       actions: [
-        FilledButton(
+        GameButton(
           onPressed: () => Navigator.pop(ctx, game.claimLogin()),
           child: const Text('받기'),
         ),
@@ -144,8 +145,8 @@ Future<bool> showPrestigeHint(
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('조금 더 할게요')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('환생하기')),
+        GameButton.secondary(onPressed: () => Navigator.pop(ctx, false), child: const Text('조금 더 할게요')),
+        GameButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('환생하기')),
       ],
     ),
   );
@@ -168,13 +169,13 @@ Future<void> showRelicDialog(BuildContext context, RelicDef relic, int level) {
           color: relic.color.withValues(alpha: 0.2),
           boxShadow: [BoxShadow(color: relic.color.withValues(alpha: 0.6), blurRadius: 20)],
         ),
-        child: Icon(relic.icon, color: relic.color, size: 40),
+        child: ArtIcon(relic.id, size: 48),
       ),
       title: Text(level == 1 ? '새 유물 발견!' : '유물 강화!'),
       content: Text('${relic.name}  Lv.$level\n레벨당 ${relic.perLevel}',
           textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
       actions: [
-        FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('좋아!')),
+        GameButton(onPressed: () => Navigator.pop(ctx), child: const Text('좋아!')),
       ],
     ),
   );
@@ -190,8 +191,8 @@ Future<bool> askNotifications(BuildContext context) async {
       content: const Text('광부들이 창고를 꽉 채웠을 때와 출석 보상이 생겼을 때만 알려드려요. (하루 최대 2번)',
           textAlign: TextAlign.center),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('괜찮아요')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('좋아요')),
+        GameButton.secondary(onPressed: () => Navigator.pop(ctx, false), child: const Text('괜찮아요')),
+        GameButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('좋아요')),
       ],
     ),
   );
@@ -270,8 +271,8 @@ Future<void> showShareCard(BuildContext context, GameController game) {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
-        FilledButton.icon(
+        GameButton.secondary(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
+        GameButton.icon(
           onPressed: () => share(ctx),
           icon: const Icon(Icons.share),
           label: const Text('자랑하기'),
@@ -312,7 +313,7 @@ Future<void> showBackupDialog(
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
-                child: OutlinedButton.icon(
+                child: GameButton.icon(secondary: true, 
                   icon: const Icon(Icons.copy),
                   label: const Text('내 백업 코드 복사'),
                   onPressed: () async {
@@ -338,8 +339,8 @@ Future<void> showBackupDialog(
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
-          FilledButton(
+          GameButton.secondary(onPressed: () => Navigator.pop(ctx), child: const Text('닫기')),
+          GameButton(
             onPressed: () async {
               final loaded = SaveCode.decode(controller.text);
               if (loaded == null) {
@@ -354,8 +355,8 @@ Future<void> showBackupDialog(
                   content: Text('지금 진행 상황이 지워지고 백업(최고 ${loaded.stats.bestFloorEver}층, '
                       '환생 ${loaded.stats.prestigeCount}회)으로 바뀌어요.'),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(c2, false), child: const Text('취소')),
-                    FilledButton(onPressed: () => Navigator.pop(c2, true), child: const Text('불러오기')),
+                    GameButton.secondary(onPressed: () => Navigator.pop(c2, false), child: const Text('취소')),
+                    GameButton(onPressed: () => Navigator.pop(c2, true), child: const Text('불러오기')),
                   ],
                 ),
               );
