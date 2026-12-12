@@ -73,30 +73,40 @@ class _LoginCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final big = day == 7;
     final color = switch (state) {
-      _CellState.done => Colors.white10,
-      _CellState.today => Colors.amber.withValues(alpha: 0.35),
-      _CellState.later => Colors.white.withValues(alpha: 0.06),
+      _CellState.done => Pal.edge.withValues(alpha: 0.5),
+      _CellState.today => Pal.timber,
+      _CellState.later => Pal.slab,
     };
     return Container(
       width: big ? 136 : 64,
       height: 70,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(3),
         border: Border.all(
-            color: state == _CellState.today ? Colors.amber : Colors.white24,
-            width: state == _CellState.today ? 2 : 1),
+            color: state == _CellState.today ? Pal.lamp : Pal.edge, width: 2),
+        boxShadow: state == _CellState.done
+            ? null
+            : const [BoxShadow(color: Pal.edge, offset: Offset(0, 3), blurRadius: 0)],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('$day일', style: const TextStyle(fontSize: 12)),
-          Icon(state == _CellState.done ? Icons.check : reward.icon,
-              color: state == _CellState.done
-                  ? Colors.white38
-                  : reward.kind == LoginRewardKind.runesAndRelic
-                      ? AppIcons.runeColor
-                      : AppIcons.goldColor),
+          SizedBox(
+            height: 26,
+            child: Center(
+              child: state == _CellState.done
+                  ? const Icon(Icons.check, color: Pal.moss)
+                  : switch (reward.kind) {
+                      LoginRewardKind.gold => const CoinIcon(size: 22),
+                      LoginRewardKind.boost =>
+                        const GlyphIcon(Glyph.bolt, size: 22),
+                      LoginRewardKind.runesAndRelic =>
+                        const RuneIcon(size: 22),
+                    },
+            ),
+          ),
           Text(
             switch (reward.kind) {
               LoginRewardKind.gold => '골드',
@@ -130,7 +140,7 @@ Future<bool> showPrestigeHint(
           const SizedBox(height: 8),
           const Text('곡괭이와 광부는 처음부터지만, 훨씬 빨리 지금 층을 넘어서요.\n유물·업적·통계는 그대로 남아요.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.white70)),
+              style: TextStyle(fontSize: 12, color: Pal.textDim)),
         ],
       ),
       actions: [
@@ -238,7 +248,7 @@ Future<void> showShareCard(BuildContext context, GameController game) {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('곡괭이 키우기',
-                  style: TextStyle(color: Colors.amber, fontSize: 16)),
+                  style: TextStyle(color: Pal.lamp, fontSize: 16)),
               const SizedBox(height: 8),
               SizedBox(
                 width: 140,

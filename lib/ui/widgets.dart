@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/big_number.dart';
+import 'style.dart';
+
+export 'style.dart';
 
 /// 업그레이드 한 줄: 아이콘, 이름/설명, 구매 버튼.
 class UpgradeTile extends StatelessWidget {
@@ -31,97 +34,102 @@ class UpgradeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Opacity(
-      opacity: locked ? 0.45 : 1,
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-          child: Row(
-            children: [
-              SizedBox(width: 44, height: 44, child: Center(child: leading)),
-              const SizedBox(width: 10),
-              Expanded(
+      opacity: locked ? 0.5 : 1,
+      child: Slab(
+        padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+        child: Row(
+          children: [
+            SizedBox(width: 44, height: 44, child: Center(child: leading)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(title,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 15, color: Pal.text)),
+                      ),
+                      if (badge != null) ...[
+                        const SizedBox(width: 6),
+                        LevelTag(badge!),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: Pal.textDim)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 104,
+              child: ChunkyButton(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                onPressed: enabled ? onPressed : null,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Flexible(
-                          child: Text(title,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 15)),
-                        ),
-                        if (badge != null) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: scheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(badge!,
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    color: scheme.onPrimaryContainer,
-                                    fontWeight: FontWeight.bold)),
-                          ),
+                        if (buttonIcon != null) ...[
+                          _iconFor(buttonIcon!, 15),
+                          const SizedBox(width: 4),
                         ],
+                        Flexible(
+                          child: Text(buttonLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 15)),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(subtitle,
-                        style: TextStyle(
-                            fontSize: 12, color: scheme.onSurfaceVariant)),
+                    if (buttonSubLabel != null)
+                      Text(buttonSubLabel!,
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 10, height: 1.1)),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 104,
-                child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 6),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: enabled ? onPressed : null,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (buttonIcon != null) ...[
-                              Icon(buttonIcon, size: 15),
-                              const SizedBox(width: 3),
-                            ],
-                            Flexible(
-                              child: Text(buttonLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 14)),
-                            ),
-                          ],
-                        ),
-                        if (buttonSubLabel != null)
-                          Text(buttonSubLabel!,
-                              maxLines: 1,
-                              style: const TextStyle(fontSize: 11)),
-                      ],
-                    ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// 레벨·상태 표시용 작은 꼬리표.
+class LevelTag extends StatelessWidget {
+  final String text;
+  const LevelTag(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(5, 0, 5, 1),
+        decoration: BoxDecoration(
+          color: Pal.parchment,
+          borderRadius: BorderRadius.circular(2),
+          border: Border.all(color: Pal.edge, width: 1.5),
+        ),
+        child: Text(text,
+            style: const TextStyle(fontSize: 11, color: Pal.ink, height: 1.2)),
+      );
+}
+
+Widget _iconFor(IconData icon, double size, [Color? color]) {
+  if (icon == AppIcons.gold) return CoinIcon(size: size);
+  if (icon == AppIcons.rune) return RuneIcon(size: size);
+  return Icon(icon, size: size, color: color);
 }
 
 String goldLabel(BigNumber n) => n.format();
@@ -146,7 +154,7 @@ class IconValue extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: size * 1.15),
+          _iconFor(icon, size * 1.15, color),
           SizedBox(width: size * 0.25),
           Text(text, style: TextStyle(fontSize: size, color: color)),
         ],
@@ -160,15 +168,19 @@ class TileIcon extends StatelessWidget {
   const TileIcon(this.icon, this.color, {super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: color, size: 26),
-      );
+  Widget build(BuildContext context) =>
+      Socket(tint: color, child: _iconFor(icon, 26, color));
+}
+
+/// 손그림 아이콘을 끼운 홈.
+class GlyphTile extends StatelessWidget {
+  final Glyph glyph;
+  final Color color;
+  const GlyphTile(this.glyph, this.color, {super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      Socket(tint: color, child: GlyphIcon(glyph, size: 28, color: color));
 }
 
 String formatDuration(Duration d) {
@@ -186,20 +198,5 @@ class SectionHeader extends StatelessWidget {
   const SectionHeader(this.text, {super.key, this.icon});
 
   @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
-          ],
-          Expanded(
-              child: Text(text, style: TextStyle(fontSize: 16, color: color))),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CarvedHeader(text);
 }

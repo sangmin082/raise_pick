@@ -187,7 +187,7 @@ storeFile=upload-keystore.jks
    - 광고 ID: **예**, 용도 "광고 또는 마케팅", "분석"
    - 정부·금융·건강 앱: 아니요
 8. **스토어 등록정보**: `docs/store_listing.md` 문구, 아이콘 `assets/icon/icon.png` (512x512 로 줄여서),
-   그래픽 이미지 1024x500 (아이콘과 게임 화면을 합쳐서 하나 만들어야 함), 스크린샷 `docs/screenshots/android/`
+   그래픽 이미지 1024x500 `docs/screenshots/android/feature_graphic.png`, 스크린샷 `docs/screenshots/android/`
 9. 비공개 테스트 14일 후 → **프로덕션** → 새 버전 → 검토 제출 (보통 1~7일)
 
 ---

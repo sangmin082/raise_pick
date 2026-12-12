@@ -26,17 +26,18 @@ class PrestigePanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        Card(
+        Slab(
           margin: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-          color: scheme.tertiaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
+          color: const Color(0xFF2C2236),
+          padding: const EdgeInsets.all(12),
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconValue(AppIcons.rune, AppIcons.runeColor,
-                    '고대 룬 ${s.runes}개',
-                    size: 22),
+                Row(children: [
+                  const RuneIcon(size: 24),
+                  const SizedBox(width: 8),
+                  OutlineText('고대 룬 ${s.runes}개', size: 21, color: Pal.rune),
+                ]),
                 const SizedBox(height: 4),
                 Text(
                     '보유한 룬 1개마다 공격력과 골드 +${(Balance.runeHeldBonus * 100).round()}% '
@@ -46,23 +47,20 @@ class PrestigePanel extends StatelessWidget {
                   s.maxFloor < Balance.prestigeMinFloor
                       ? '지하 ${Balance.prestigeMinFloor}층에 도달하면 환생할 수 있어요 (현재 최고 ${s.maxFloor}층)'
                       : '지금 환생하면 룬 +$gain개',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Pal.lamp),
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: game.canPrestige ? () => _confirm(context) : null,
-                    icon: const Icon(Icons.autorenew),
-                    label: Text('환생하기 (룬 +$gain)'),
-                  ),
+                ChunkyButton(
+                  color: Pal.rune,
+                  onPressed: game.canPrestige ? () => _confirm(context) : null,
+                  child: Text('환생하기  (룬 +$gain)',
+                      style: const TextStyle(fontSize: 16)),
                 ),
                 const SizedBox(height: 4),
                 Text('곡괭이, 광부, 골드, 층은 초기화되고 룬, 업적, 통계는 유지돼요.',
                     style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
               ],
             ),
-          ),
         ),
         SectionHeader('유물 ${s.relics.length} / ${relics.length}종 (환생해도 유지)',
             icon: Icons.museum),
@@ -117,23 +115,30 @@ class PrestigePanel extends StatelessWidget {
           : '아직 발견하지 못한 유물',
       child: Container(
         decoration: BoxDecoration(
-          color: owned ? r.color.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: owned ? r.color.withValues(alpha: 0.6) : Colors.white12),
+          color: owned ? Color.lerp(Pal.slab, r.color, 0.12) : Pal.edge.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: Pal.edge, width: 2),
+          boxShadow: owned
+              ? const [BoxShadow(color: Pal.edge, offset: Offset(0, 3), blurRadius: 0)]
+              : null,
         ),
         padding: const EdgeInsets.all(4),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(owned ? r.icon : Icons.help_outline,
-                color: owned ? r.color : Colors.white24, size: 28),
+                color: owned ? r.color : Pal.stone,
+                size: 28,
+                shadows: owned
+                    ? const [Shadow(color: Pal.edge, offset: Offset(0, 2))]
+                    : null),
             const SizedBox(height: 4),
             Text(owned ? r.name : '???',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11)),
             if (owned)
-              Text('Lv.$level', style: TextStyle(fontSize: 11, color: r.color)),
+              LevelTag('Lv.$level'),
           ],
         ),
       ),

@@ -13,6 +13,7 @@ import 'services/notifications.dart';
 import 'services/sound.dart';
 import 'services/store_iap.dart';
 import 'ui/game_screen.dart';
+import 'ui/style.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,17 +88,10 @@ class RaisePickApp extends StatelessWidget {
     return MaterialApp(
       title: '곡괭이 키우기',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFE08A2E),
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-        fontFamily: 'Jua',
-      ),
+      theme: buildGameTheme(),
       // 태블릿·PC 에서는 세로 폰 비율로 가운데 정렬
       builder: (context, child) => ColoredBox(
-        color: const Color(0xFF0E0A08),
+        color: const Color(0xFF0B0806),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),

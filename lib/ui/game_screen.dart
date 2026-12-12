@@ -114,10 +114,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Row(children: [
-          if (icon != null) ...[Icon(icon, color: Colors.white), const SizedBox(width: 8)],
+          if (icon != null) ...[
+            Icon(icon, color: color ?? Pal.ink),
+            const SizedBox(width: 8)
+          ],
           Expanded(child: Text(text)),
         ]),
-        backgroundColor: color,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ));
@@ -127,11 +129,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     switch (e) {
       case AchievementEvent(:final achievement):
         _toast('업적 달성: ${achievement.name} (공격력 +3%)',
-            color: Colors.amber.shade800, icon: Icons.emoji_events);
+            color: Pal.lampDeep, icon: Icons.emoji_events);
       case BossFailedEvent():
         sound.play(Sfx.fail);
         _toast('보스에게 졌어요! 강화하고 다시 도전하세요 (자동 진행 꺼짐)',
-            color: Colors.red.shade700);
+            color: Pal.ruby, icon: Icons.heart_broken);
       case EvolvedEvent(:final tier):
         sound.play(Sfx.fanfare);
         _queue(() => _showEvolved(tier));
@@ -287,9 +289,12 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             ),
             Expanded(
               flex: 10,
-              child: ListenableBuilder(
-                listenable: game,
-                builder: (_, _) => _panel(),
+              child: CustomPaint(
+                painter: PlankPainter(),
+                child: ListenableBuilder(
+                  listenable: game,
+                  builder: (_, _) => _panel(),
+                ),
               ),
             ),
           ],
@@ -297,38 +302,26 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: ListenableBuilder(
         listenable: game,
-        builder: (_, _) => NavigationBar(
-          height: 64,
-          selectedIndex: _tab,
-          onDestinationSelected: (i) {
+        builder: (_, _) => _TabBar(
+          index: _tab,
+          onSelect: (i) {
             sound.play(Sfx.click);
             setState(() => _tab = i);
           },
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          destinations: [
-            NavigationDestination(
-              icon: Badge(
-                  isLabelVisible: game.canEvolve,
-                  child: const Icon(Icons.hardware)),
-              label: '곡괭이',
+          tabs: [
+            _TabSpec(
+              '곡괭이',
+              CustomPaint(painter: PickaxePainter(game.state.pickTier)),
+              game.canEvolve,
             ),
-            const NavigationDestination(
-                icon: Icon(Icons.engineering), label: '광부'),
-            NavigationDestination(
-              icon: Badge(
-                  isLabelVisible: game.canPrestige,
-                  child: const Icon(AppIcons.rune)),
-              label: '환생·유물',
+            const _TabSpec('광부', GlyphIcon(Glyph.helmet, size: 28), false),
+            _TabSpec('환생·유물', const RuneIcon(size: 26), game.canPrestige),
+            _TabSpec(
+              '퀘스트',
+              const GlyphIcon(Glyph.scroll, size: 28),
+              game.state.quests.any((q) => q.isComplete && !q.claimed),
             ),
-            NavigationDestination(
-              icon: Badge(
-                  isLabelVisible: game.state.quests
-                      .any((q) => q.isComplete && !q.claimed),
-                  child: const Icon(Icons.assignment)),
-              label: '퀘스트',
-            ),
-            const NavigationDestination(
-                icon: Icon(Icons.storefront), label: '상점'),
+            const _TabSpec('상점', GlyphIcon(Glyph.sack, size: 28), false),
           ],
         ),
       ),
@@ -374,60 +367,148 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = game.state;
-    final chips = <Widget>[
-      if (game.isWeekend) const _Chip('주말 축제 골드 x2', Color(0xFF2E7D32)),
+    final signs = <Widget>[
+      if (game.feverActive) const Sign('피버!', color: Color(0xFFB4441C), tilt: 0.03),
       if (game.boostActive)
-        _Chip('x2 부스트 ${formatDuration(game.boostRemaining)}', Colors.deepOrange),
-      if (game.feverActive) const _Chip('피버!', Color(0xFFE65100)),
+        Sign('x2 ${formatDuration(game.boostRemaining)}', color: Pal.lampDeep),
+      if (game.isWeekend) const Sign('주말 골드 x2', color: Pal.mossDeep, tilt: 0.02),
     ];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-      color: const Color(0xFF1B1410),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return CustomPaint(
+      painter: IronPlatePainter(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 11),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const CoinIcon(size: 26),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: OutlineText(s.gold.format(),
+                            size: 28, color: const Color(0xFFFFD36B)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(children: [
+                    const GlyphIcon(Glyph.hammer, size: 14, color: Pal.textDim),
+                    const SizedBox(width: 3),
+                    Text(game.tapDamage.format(),
+                        style: const TextStyle(fontSize: 13, color: Pal.textDim)),
+                    const SizedBox(width: 12),
+                    const GlyphIcon(Glyph.helmet, size: 14, color: Pal.textDim),
+                    const SizedBox(width: 3),
+                    Text('${game.dps.format()}/초',
+                        style: const TextStyle(fontSize: 13, color: Pal.textDim)),
+                  ]),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconValue(AppIcons.gold, AppIcons.goldColor, s.gold.format(),
-                    size: 26),
-                const SizedBox(height: 2),
-                Row(children: [
-                  IconValue(Icons.touch_app, Colors.white70,
-                      '탭 ${game.tapDamage.format()}',
-                      size: 13),
-                  const SizedBox(width: 12),
-                  IconValue(Icons.engineering, Colors.white70,
-                      '초당 ${game.dps.format()}',
-                      size: 13),
-                ]),
+                if (s.runes > 0)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    const RuneIcon(size: 18),
+                    const SizedBox(width: 4),
+                    OutlineText('${s.runes}', size: 18, color: Pal.rune),
+                  ]),
+                for (final sign in signs.take(2))
+                  Padding(padding: const EdgeInsets.only(top: 4), child: sign),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (s.runes > 0)
-                IconValue(AppIcons.rune, AppIcons.runeColor, '${s.runes}', size: 18),
-              ...chips.map((c) => Padding(padding: const EdgeInsets.only(top: 3), child: c)),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _Chip extends StatelessWidget {
-  final String text;
-  final Color color;
-  const _Chip(this.text, this.color);
+class _TabSpec {
+  final String label;
+  final Widget icon;
+  final bool alert;
+  const _TabSpec(this.label, this.icon, this.alert);
+}
+
+/// 아래 탭: 나무 받침 위에 그린 아이콘. 고른 탭은 판이 튀어나오고 램프색 글씨.
+class _TabBar extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onSelect;
+  final List<_TabSpec> tabs;
+  const _TabBar({required this.index, required this.onSelect, required this.tabs});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration:
-            BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 11)),
-      );
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Container(
+      padding: EdgeInsets.only(bottom: bottom),
+      decoration: const BoxDecoration(
+        color: Pal.timberDark,
+        border: Border(top: BorderSide(color: Pal.edge, width: 3)),
+      ),
+      child: SizedBox(
+        height: 62,
+        child: Row(
+          children: [
+            for (var i = 0; i < tabs.length; i++)
+              Expanded(child: _tab(i, tabs[i])),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(int i, _TabSpec t) {
+    final on = i == index;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onSelect(i),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(2, 0, 2, 0),
+        decoration: on
+            ? const BoxDecoration(
+                color: Pal.timber,
+                border: Border(
+                  left: BorderSide(color: Pal.edge, width: 2),
+                  right: BorderSide(color: Pal.edge, width: 2),
+                  bottom: BorderSide(color: Pal.lamp, width: 3),
+                ),
+              )
+            : null,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 34,
+              height: 30,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Center(
+                    child: Opacity(
+                      opacity: on ? 1 : 0.55,
+                      child: SizedBox(width: 28, height: 28, child: t.icon),
+                    ),
+                  ),
+                  if (t.alert)
+                    const Positioned(right: -2, top: -1, child: RubyDot()),
+                ],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(t.label,
+                style: TextStyle(
+                    fontSize: 12, color: on ? Pal.lamp : Pal.textDim)),
+          ],
+        ),
+      ),
+    );
+  }
 }

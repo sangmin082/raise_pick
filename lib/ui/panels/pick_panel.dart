@@ -28,16 +28,20 @@ class BuyModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
-        child: SegmentedButton<BuyMode>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: [
-            for (final m in BuyMode.values)
-              ButtonSegment(value: m, label: Text('구매 ${m.label}')),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+        child: Row(
+          children: [
+            const Text('한 번에', style: TextStyle(color: Pal.textDim, fontSize: 13)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PlankToggle<BuyMode>(
+                values: BuyMode.values,
+                selected: mode,
+                label: (m) => m.label,
+                onChanged: onChanged,
+              ),
+            ),
           ],
-          selected: {mode},
-          onSelectionChanged: (s) => onChanged(s.first),
         ),
       );
 }
@@ -73,43 +77,59 @@ class PickPanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        Card(
+        Slab(
           margin: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
+          color: Pal.timberDark,
+          padding: const EdgeInsets.all(10),
+          child: Row(
               children: [
-                SizedBox(
-                    width: 72,
-                    height: 72,
-                    child: CustomPaint(painter: PickaxePainter(s.pickTier))),
+                Socket(
+                  size: 76,
+                  child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: CustomPaint(painter: PickaxePainter(s.pickTier))),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${tier.name}  +${s.pickLevel}',
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w900)),
+                      Row(children: [
+                        Flexible(
+                            child: OutlineText(tier.name,
+                                size: 19, color: tier.head)),
+                        const SizedBox(width: 6),
+                        LevelTag('+${s.pickLevel}'),
+                      ]),
+                      const SizedBox(height: 6),
+                      _stat('탭 공격력', game.tapDamage.format()),
+                      _stat('치명타',
+                          '${(game.critChance * 100).toStringAsFixed(0)}%  x${game.critMultiplier.toStringAsFixed(2)}'),
                       const SizedBox(height: 4),
-                      Text('탭 공격력  ${game.tapDamage.format()}'),
-                      Text(
-                          '치명타  ${(game.critChance * 100).toStringAsFixed(0)}%, '
-                          'x${game.critMultiplier.toStringAsFixed(2)}'),
-                      Text('진화 ${s.pickTier + 1} / ${Balance.tiers.length}단계',
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.outline)),
+                      Row(children: [
+                        for (var i = 0; i < Balance.tiers.length; i++)
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: i <= s.pickTier
+                                  ? Balance.tiers[i].head
+                                  : Pal.edge,
+                              border: Border.all(color: Pal.edge, width: 1.5),
+                            ),
+                          ),
+                      ]),
                     ],
                   ),
                 ),
               ],
             ),
-          ),
         ),
         BuyModeSelector(mode: mode, onChanged: onModeChanged),
         UpgradeTile(
-          leading: const TileIcon(Icons.hardware, Color(0xFFFFB74D)),
+          leading: const GlyphTile(Glyph.hammer, Pal.lamp),
           title: '곡괭이 강화',
           badge: 'Lv.${s.pickLevel}',
           subtitle: '공격력 ${game.tapDamage.format()} > ${(game.tapDamage * nextLevelDamage).format()}, '
@@ -122,7 +142,7 @@ class PickPanel extends StatelessWidget {
         ),
         if (!game.isMaxTier) _evolveTile(context),
         UpgradeTile(
-          leading: const TileIcon(Icons.gps_fixed, Color(0xFFFF8A65)),
+          leading: const GlyphTile(Glyph.crosshair, Color(0xFFE8825E)),
           title: '치명타 확률',
           badge: game.critChanceMaxed ? 'MAX' : 'Lv.${s.critChanceLevel}',
           subtitle:
@@ -134,7 +154,7 @@ class PickPanel extends StatelessWidget {
           onPressed: () => repeatBuy(mode.limit, game.upgradeCritChance),
         ),
         UpgradeTile(
-          leading: const TileIcon(Icons.flash_on, Color(0xFFFFD54F)),
+          leading: const GlyphTile(Glyph.bolt, Color(0xFFFFD54F)),
           title: '치명타 피해',
           badge: 'Lv.${s.critDamageLevel}',
           subtitle:
@@ -148,13 +168,28 @@ class PickPanel extends StatelessWidget {
     );
   }
 
+  Widget _stat(String k, String v) => Padding(
+        padding: const EdgeInsets.only(bottom: 1),
+        child: Row(children: [
+          SizedBox(
+              width: 64,
+              child: Text(k,
+                  style: const TextStyle(color: Pal.textDim, fontSize: 13))),
+          Text(v, style: const TextStyle(color: Pal.text, fontSize: 14)),
+        ]),
+      );
+
   Widget _evolveTile(BuildContext context) {
     final s = game.state;
     final next = Balance.tiers[s.pickTier + 1];
     final levelOk = s.pickLevel >= game.evolveRequiredLevel;
     return UpgradeTile(
-      leading: SizedBox(
-          width: 40, height: 40, child: CustomPaint(painter: PickaxePainter(s.pickTier + 1))),
+      leading: Socket(
+          tint: next.head,
+          child: SizedBox(
+              width: 36,
+              height: 36,
+              child: CustomPaint(painter: PickaxePainter(s.pickTier + 1)))),
       title: '진화: ${next.name}',
       subtitle: levelOk
           ? '공격력 x${Balance.tierMultiplier.toStringAsFixed(0)}!'

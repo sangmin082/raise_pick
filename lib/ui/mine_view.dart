@@ -387,41 +387,42 @@ class _FeverGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final flicker = (math.sin(time * 12) + 1) / 2;
     return Column(
       children: [
         Icon(Icons.local_fire_department,
             size: 22,
             color: active
-                ? Color.lerp(Colors.orange, Colors.yellow, (math.sin(time * 12) + 1) / 2)
-                : Colors.white54),
-        const SizedBox(height: 4),
+                ? Color.lerp(Pal.lampDeep, const Color(0xFFFFE27A), flicker)
+                : Pal.textDim,
+            shadows: const [Shadow(color: Pal.edge, offset: Offset(0, 2))]),
+        const SizedBox(height: 3),
         Container(
-          width: 14,
+          width: 16,
           height: math.max(40, height),
           decoration: BoxDecoration(
-            color: Colors.black54,
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: Colors.black, width: 1.5),
+            color: Pal.edge.withValues(alpha: 0.85),
+            border: Border.all(color: Pal.edge, width: 2),
+            borderRadius: BorderRadius.circular(2),
           ),
           alignment: Alignment.bottomCenter,
           child: FractionallySizedBox(
             heightFactor: value.clamp(0.0, 1.0),
+            widthFactor: 1,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                gradient: const LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [Colors.deepOrange, Colors.amber],
-                ),
+                color: active
+                    ? Color.lerp(const Color(0xFFE0571C), Pal.lamp, flicker)
+                    : const Color(0xFFE0571C),
+                border: const Border(
+                    top: BorderSide(color: Color(0xFFFFD27A), width: 3)),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 2),
-        Text(active ? 'FEVER' : '피버',
-            style: TextStyle(
-                color: active ? Colors.amber : Colors.white60, fontSize: 11)),
+        const SizedBox(height: 3),
+        OutlineText(active ? 'FEVER' : '피버',
+            size: 11, color: active ? Pal.lamp : Pal.textDim, strokeWidth: 2.5),
       ],
     );
   }
@@ -457,6 +458,11 @@ class _SkillButton extends StatelessWidget {
       label = skill.name.split(' ').last;
     }
 
+    final face = !unlocked
+        ? Pal.stone
+        : Color.lerp(Color.lerp(skill.color, Pal.timberLight, 0.3)!, Pal.edge,
+            ready || active ? 0.0 : 0.55)!;
+    const lip = 4.0;
     return Tooltip(
       message: '${skill.name}: ${skill.description}'
           '${unlocked ? '' : ' (지하 ${skill.unlockFloor}층 도달 시 해금)'}',
@@ -466,49 +472,70 @@ class _SkillButton extends StatelessWidget {
           children: [
             SizedBox(
               width: size,
-              height: size,
+              height: size + lip,
               child: Stack(
-                alignment: Alignment.center,
                 children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: unlocked
-                          ? skill.color.withValues(alpha: ready || active ? 0.9 : 0.35)
-                          : Colors.black45,
-                      border: Border.all(
-                          color: active ? Colors.white : Colors.black54,
-                          width: active ? 3 : 2),
-                      boxShadow: [
-                        if (ready)
-                          BoxShadow(
-                              color: skill.color.withValues(alpha: 0.7),
-                              blurRadius: 12),
-                      ],
-                    ),
-                  ),
-                  if (unlocked && !ready && !active)
-                    SizedBox(
-                      width: size - 6,
-                      height: size - 6,
-                      child: CircularProgressIndicator(
-                        value: cdRatio,
-                        strokeWidth: 3,
-                        color: Colors.white70,
+                  // 아래 입술
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: size,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Color.lerp(face, Pal.edge, 0.5),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: Pal.edge, width: 2),
                       ),
                     ),
-                  Icon(unlocked ? skill.icon : Icons.lock,
-                      color: unlocked ? Colors.black87 : Colors.white38,
-                      size: size * 0.5),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: active ? lip - 1 : 0,
+                    height: size,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: face,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                            color: active ? Pal.text : Pal.edge, width: 2),
+                      ),
+                      foregroundDecoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border(
+                            top: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.35),
+                                width: 2)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (unlocked && !ready && !active)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              height: (size - 4) * cdRatio,
+                              child: Container(
+                                  color: Pal.edge.withValues(alpha: 0.55)),
+                            ),
+                          Icon(unlocked ? skill.icon : Icons.lock,
+                              color: unlocked ? Pal.ink : Pal.textDim,
+                              size: size * 0.5),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 2),
-            Text(label,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    shadows: [Shadow(color: Colors.black, blurRadius: 3)])),
+            const SizedBox(height: 1),
+            OutlineText(label,
+                size: 11,
+                color: ready ? Pal.text : Pal.textDim,
+                strokeWidth: 2.5),
           ],
         ),
       ),
@@ -527,74 +554,108 @@ class _FloorBar extends StatelessWidget {
     final boss = game.onBossFloor;
     final timeLeft = game.bossTimeLeft;
     final cleared = s.floor < s.maxFloor;
-    const textStyle = TextStyle(color: Colors.white, fontSize: 19);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-      color: Colors.black.withValues(alpha: 0.25),
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Pal.edge.withValues(alpha: 0.7), Pal.edge.withValues(alpha: 0)],
+        ),
+      ),
       child: Column(
         children: [
           Row(
             children: [
-              IconButton(
-                onPressed: game.canGoDown ? game.goDown : null,
-                icon: const Icon(Icons.chevron_left),
-                color: Colors.white,
-                disabledColor: Colors.white24,
-                tooltip: '위층',
-              ),
+              _Arrow(
+                  left: true,
+                  onTap: game.canGoDown ? game.goDown : null,
+                  tooltip: '위층'),
               Expanded(
                 child: Column(
                   children: [
-                    Text('지하 ${s.floor}층${boss ? '  보스' : ''}',
-                        style: textStyle),
-                    Text(biome.name,
-                        style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    OutlineText('지하 ${s.floor}층',
+                        size: 21,
+                        color: boss ? const Color(0xFFFF8A6E) : Pal.text),
+                    const SizedBox(height: 1),
+                    Text(boss ? '${biome.name} · 보스' : biome.name,
+                        style: const TextStyle(color: Pal.textDim, fontSize: 12)),
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: game.canGoUp ? game.goUp : null,
-                icon: const Icon(Icons.chevron_right),
-                color: Colors.white,
-                disabledColor: Colors.white24,
-                tooltip: '아래층',
-              ),
+              _Arrow(
+                  left: false,
+                  onTap: game.canGoUp ? game.goUp : null,
+                  tooltip: '아래층'),
             ],
           ),
+          const SizedBox(height: 4),
           Row(
             children: [
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: timeLeft != null
-                    ? _TimerBar(
-                        ratio: (timeLeft / game.bossTimeLimit).clamp(0.0, 1.0),
-                        label: '보스 제한 시간 ${timeLeft.clamp(0, 999).toStringAsFixed(1)}초')
-                    : Text(
-                        cleared
-                            ? '클리어한 층 (골드 모으는 중)'
-                            : '바위 ${s.rocksBrokenOnFloor} / ${game.rocksNeeded}',
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
-                      ),
+                    ? SlotBar(
+                        value: (timeLeft / game.bossTimeLimit).clamp(0.0, 1.0),
+                        color: timeLeft / game.bossTimeLimit > 0.3
+                            ? Pal.lamp
+                            : Pal.ruby,
+                        height: 18,
+                        label: '보스 ${timeLeft.clamp(0, 999).toStringAsFixed(1)}초')
+                    : Row(children: [
+                        for (var i = 0; i < game.rocksNeeded; i++)
+                          Container(
+                            width: 9,
+                            height: 9,
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: cleared || i < s.rocksBrokenOnFloor
+                                  ? Pal.lamp
+                                  : Pal.edge.withValues(alpha: 0.6),
+                              border: Border.all(color: Pal.edge, width: 1.5),
+                            ),
+                          ),
+                        const SizedBox(width: 4),
+                        if (cleared)
+                          const Text('골드 모으는 중',
+                              style: TextStyle(color: Pal.textDim, fontSize: 11)),
+                      ]),
               ),
               GestureDetector(
                 onTap: () => game.setAutoAdvance(!s.autoAdvance),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
                   decoration: BoxDecoration(
-                    color: s.autoAdvance
-                        ? Colors.green.withValues(alpha: 0.7)
-                        : Colors.white12,
-                    borderRadius: BorderRadius.circular(12),
+                    color: Pal.edge.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: Pal.edge, width: 2),
                   ),
-                  child: Text(
-                    s.autoAdvance ? '자동 진행 ON' : '자동 진행 OFF',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: s.autoAdvance ? Pal.moss : Pal.stone,
+                          border: Border.all(color: Pal.edge, width: 1),
+                          boxShadow: s.autoAdvance
+                              ? const [BoxShadow(color: Pal.moss, blurRadius: 6)]
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('자동 진행',
+                          style: TextStyle(
+                              color: s.autoAdvance ? Pal.text : Pal.textDim,
+                              fontSize: 12)),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
             ],
           ),
         ],
@@ -603,29 +664,28 @@ class _FloorBar extends StatelessWidget {
   }
 }
 
-class _TimerBar extends StatelessWidget {
-  final double ratio;
-  final String label;
-  const _TimerBar({required this.ratio, required this.label});
+class _Arrow extends StatelessWidget {
+  final bool left;
+  final VoidCallback? onTap;
+  final String tooltip;
+  const _Arrow({required this.left, required this.onTap, required this.tooltip});
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 16,
-            backgroundColor: Colors.black45,
-            color: ratio > 0.3 ? Colors.orange : Colors.red,
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            child: Icon(left ? Icons.chevron_left : Icons.chevron_right,
+                size: 30,
+                color: onTap == null ? Pal.stone : Pal.text,
+                shadows: const [Shadow(color: Pal.edge, offset: Offset(0, 2))]),
           ),
         ),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
-      ],
-    );
-  }
+      );
 }
 
 class _HpBar extends StatelessWidget {
@@ -637,48 +697,15 @@ class _HpBar extends StatelessWidget {
       {required this.ratio, required this.hp, required this.max, required this.boss});
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
-          height: 20,
-          decoration: BoxDecoration(
-            color: Colors.black54,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.black, width: 2),
-          ),
-        ),
-        Positioned.fill(
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: ratio,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: boss
-                        ? [Colors.red.shade900, Colors.redAccent]
-                        : [Colors.green.shade800, Colors.lightGreenAccent]),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Text('${hp.format()} / ${max.format()}',
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                shadows: [Shadow(color: Colors.black, blurRadius: 3)])),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => SlotBar(
+        value: ratio,
+        height: 20,
+        color: boss ? Pal.ruby : Pal.moss,
+        label: '${hp.format()} / ${max.format()}',
+      );
 }
 
-/// 화면 상단 목표 안내 (튜토리얼 + 반복 목표).
+/// 채굴 화면 아래 목표 안내 (튜토리얼 + 반복 목표). 양피지 띠.
 class GoalBanner extends StatelessWidget {
   final GameController game;
   final VoidCallback onClaim;
@@ -689,57 +716,66 @@ class GoalBanner extends StatelessWidget {
     final g = game.goal;
     final done = game.goalComplete;
     final reward = game.goalReward;
-    return Material(
-      color: done ? const Color(0xFF3B5323) : const Color(0xFF2A211B),
-      child: InkWell(
-        onTap: done ? onClaim : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
-          child: Row(
-            children: [
-              Icon(done ? Icons.check_circle : Icons.flag,
-                  size: 20, color: done ? Colors.lightGreenAccent : Colors.amber),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('목표: ${g.text}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 14)),
-                    if (!done && g.hint != null)
-                      Text(g.hint!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white60, fontSize: 11))
-                    else
-                      Text('${game.goalProgress} / ${g.target}',
-                          style: const TextStyle(color: Colors.white60, fontSize: 11)),
-                  ],
-                ),
+    return GestureDetector(
+      onTap: done ? onClaim : null,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 5, 8, 5),
+        decoration: const BoxDecoration(
+          color: Pal.parchment,
+          border: Border(
+            top: BorderSide(color: Pal.edge, width: 3),
+            bottom: BorderSide(color: Pal.edge, width: 3),
+          ),
+        ),
+        child: Row(
+          children: [
+            GlyphIcon(Glyph.flag,
+                size: 20, color: done ? Pal.mossDeep : Pal.ruby),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(g.text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Pal.ink, fontSize: 14)),
+                  Text(
+                      !done && g.hint != null
+                          ? g.hint!
+                          : '${game.goalProgress} / ${g.target}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: Pal.ink.withValues(alpha: 0.6), fontSize: 11)),
+                ],
               ),
-              if (done)
-                FilledButton(
+            ),
+            if (done)
+              SizedBox(
+                width: 108,
+                child: ChunkyButton(
+                  height: 32,
+                  color: Pal.moss,
                   onPressed: onClaim,
-                  style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: Colors.lightGreen),
                   child: reward.isZero
                       ? const Text('유물 받기')
-                      : IconValue(AppIcons.gold, Colors.black87, reward.format()),
-                )
-              else
-                SizedBox(
-                  width: 54,
-                  child: LinearProgressIndicator(
-                    value: game.goalProgress / g.target,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          const CoinIcon(size: 14),
+                          const SizedBox(width: 4),
+                          Flexible(child: Text(reward.format())),
+                        ]),
                 ),
-            ],
-          ),
+              )
+            else
+              SizedBox(
+                width: 60,
+                child: SlotBar(
+                    value: game.goalProgress / g.target,
+                    color: Pal.lampDeep,
+                    height: 10),
+              ),
+          ],
         ),
       ),
     );

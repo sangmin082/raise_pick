@@ -41,7 +41,7 @@ class ShopPanel extends StatelessWidget {
       children: [
         const SectionHeader('부스트', icon: Icons.rocket_launch),
         UpgradeTile(
-          leading: const TileIcon(Icons.bolt, Colors.deepOrangeAccent),
+          leading: const GlyphTile(Glyph.bolt, Pal.lamp),
           title: '2배 부스트',
           badge: game.boostActive ? formatDuration(game.boostRemaining) : null,
           subtitle:
@@ -59,13 +59,12 @@ class ShopPanel extends StatelessWidget {
         const SectionHeader('상점', icon: Icons.diamond),
         for (final p in StoreProduct.values)
           UpgradeTile(
-            leading: TileIcon(
-                switch (p) {
-                  StoreProduct.noAds => Icons.block,
-                  StoreProduct.permanentDouble => Icons.looks_two,
-                  StoreProduct.starterPack => Icons.card_giftcard,
-                },
-                Colors.cyanAccent),
+            leading: switch (p) {
+              StoreProduct.noAds => const TileIcon(Icons.block, Pal.ruby),
+              StoreProduct.permanentDouble =>
+                const GlyphTile(Glyph.gem, Color(0xFF7FD3E6)),
+              StoreProduct.starterPack => const GlyphTile(Glyph.sack, Pal.lamp),
+            },
             title: p.title,
             subtitle: p.description,
             badge: _owned(p) ? '보유' : null,
@@ -102,31 +101,26 @@ class ShopPanel extends StatelessWidget {
           ),
         ),
         const SectionHeader('자랑하기 · 기기 변경', icon: Icons.share),
-        ListTile(
-          leading: const Icon(Icons.ios_share),
-          title: const Text('내 곡괭이 자랑 카드'),
-          subtitle: const Text('이미지로 친구에게 공유해요'),
-          onTap: onShare,
-        ),
-        ListTile(
-          leading: const Icon(Icons.sync_alt),
-          title: const Text('진행 상황 옮기기 (백업 코드)'),
-          subtitle: const Text('새 폰에서 이어 하기'),
-          onTap: onBackup,
-        ),
+        _row(Icons.ios_share, '내 곡괭이 자랑 카드', '이미지로 친구에게 공유해요', onShare),
+        _row(Icons.sync_alt, '진행 상황 옮기기 (백업 코드)', '새 폰에서 이어 하기', onBackup),
         const SectionHeader('통계', icon: Icons.bar_chart),
-        _stat('누적 탭', '${s.stats.totalTaps}'),
-        _stat('파괴한 바위', '${s.stats.totalRocks}'),
-        _stat('처치한 보스', '${s.stats.bossesDefeated}'),
-        _stat('치명타', '${s.stats.totalCrits}'),
-        _stat('역대 최고 층', '${s.stats.bestFloorEver}'),
-        _stat('환생 횟수', '${s.stats.prestigeCount}'),
-        _stat('누적 골드', s.stats.totalGoldEarned.format()),
-        _stat('황금 바위', '${s.stats.goldenRocks}'),
-        _stat('연 보물 상자', '${s.stats.chestsOpened}'),
-        _stat('출석', '${s.stats.loginDays}일'),
-        _stat('오프라인 보상', '최대 ${game.offlineCapHours.toStringAsFixed(0)}시간, '
-            '효율 ${(game.offlineEfficiency * 100).round()}%'),
+        Slab(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          child: Column(children: [
+          _stat('누적 탭', '${s.stats.totalTaps}'),
+          _stat('파괴한 바위', '${s.stats.totalRocks}'),
+          _stat('처치한 보스', '${s.stats.bossesDefeated}'),
+          _stat('치명타', '${s.stats.totalCrits}'),
+          _stat('역대 최고 층', '${s.stats.bestFloorEver}'),
+          _stat('환생 횟수', '${s.stats.prestigeCount}'),
+          _stat('누적 골드', s.stats.totalGoldEarned.format()),
+          _stat('황금 바위', '${s.stats.goldenRocks}'),
+          _stat('연 보물 상자', '${s.stats.chestsOpened}'),
+          _stat('출석', '${s.stats.loginDays}일'),
+          _stat('오프라인 보상', '최대 ${game.offlineCapHours.toStringAsFixed(0)}시간, '
+              '효율 ${(game.offlineEfficiency * 100).round()}%'),
+          ]),
+        ),
         const SectionHeader('설정', icon: Icons.settings),
         SwitchListTile(
           title: const Text('효과음'),
@@ -151,7 +145,7 @@ class ShopPanel extends StatelessWidget {
             onChanged: onNotifications,
           ),
         ListTile(
-          title: const Text('데이터 초기화', style: TextStyle(color: Colors.red)),
+          title: const Text('데이터 초기화', style: TextStyle(color: Pal.ruby)),
           subtitle: const Text('모든 진행 상황이 삭제돼요'),
           onTap: () async {
             final ok = await showDialog<bool>(
@@ -164,7 +158,7 @@ class ShopPanel extends StatelessWidget {
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text('취소')),
                   FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                      style: FilledButton.styleFrom(backgroundColor: Pal.ruby, foregroundColor: Pal.text),
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text('초기화')),
                 ],
@@ -187,10 +181,12 @@ class ShopPanel extends StatelessWidget {
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: selected ? Colors.amber.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-              color: selected ? Colors.amber : Colors.white12, width: selected ? 2 : 1),
+          color: selected ? Pal.timber : Pal.slab,
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: selected ? Pal.lamp : Pal.edge, width: 2),
+          boxShadow: const [
+            BoxShadow(color: Pal.edge, offset: Offset(0, 3), blurRadius: 0)
+          ],
         ),
         child: Column(
           children: [
@@ -212,7 +208,7 @@ class ShopPanel extends StatelessWidget {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 10, color: unlocked ? Colors.white70 : Colors.white38)),
+                    fontSize: 10, color: unlocked ? (selected ? Pal.lamp : Pal.text) : Pal.textDim)),
           ],
         ),
       ),
@@ -225,9 +221,43 @@ class ShopPanel extends StatelessWidget {
         StoreProduct.starterPack => game.state.noAds,
       };
 
-  Widget _stat(String k, String v) => ListTile(
-        dense: true,
-        title: Text(k),
-        trailing: Text(v, style: const TextStyle(fontWeight: FontWeight.bold)),
+  Widget _stat(String k, String v) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Text(k, style: const TextStyle(fontSize: 13, color: Pal.textDim)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, c) => Text('.' * (c.maxWidth / 4).floor(),
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: const TextStyle(fontSize: 13, color: Pal.stone)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(v, style: const TextStyle(fontSize: 14, color: Pal.text)),
+        ]),
+      );
+
+  Widget _row(IconData icon, String title, String sub, VoidCallback onTap) =>
+      GestureDetector(
+        onTap: onTap,
+        child: Slab(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+          child: Row(children: [
+            TileIcon(icon, Pal.lamp),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 15, color: Pal.text)),
+                  Text(sub, style: const TextStyle(fontSize: 12, color: Pal.textDim)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Pal.textDim),
+          ]),
+        ),
       );
 }
