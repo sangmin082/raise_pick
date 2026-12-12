@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'game/game_controller.dart';
 import 'game/save_service.dart';
+import 'services/admob.dart';
 import 'services/analytics.dart';
 import 'services/monetization.dart';
 import 'services/notifications.dart';
 import 'services/sound.dart';
+import 'services/store_iap.dart';
 import 'ui/game_screen.dart';
 
 Future<void> main() async {
@@ -31,11 +34,34 @@ Future<void> main() async {
   unawaited(sound.init());
   unawaited(notifications.init());
 
+  // 모바일은 진짜 광고·결제, 웹(체험판)은 가짜. --dart-define=MOCK_MONETIZATION=true 로 모바일에서도 가짜 사용.
+  const forceMock = bool.fromEnvironment('MOCK_MONETIZATION');
+  final mobile = !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  AdService ads = MockAdService();
+  StoreService store = MockStoreService();
+  if (mobile && !forceMock) {
+    final admob = AdMobService();
+    final iap = IapStoreService(
+      onPurchase: (p, {required restored}) {
+        applyPurchase(game, p, restored: restored);
+        unawaited(saves.save(game.state));
+      },
+    );
+    unawaited(admob.init().catchError((Object e) => debugPrint('[ads] $e')));
+    unawaited(iap.init().catchError((Object e) => debugPrint('[iap] $e')));
+    ads = admob;
+    store = iap;
+  }
+
   runApp(RaisePickApp(
     game: game,
     saves: saves,
     sound: sound,
     notifications: notifications,
+    ads: ads,
+    store: store,
   ));
 }
 
@@ -44,12 +70,16 @@ class RaisePickApp extends StatelessWidget {
   final SaveService saves;
   final SoundService sound;
   final NotificationService notifications;
+  final AdService ads;
+  final StoreService store;
   const RaisePickApp({
     super.key,
     required this.game,
     required this.saves,
     required this.sound,
     required this.notifications,
+    required this.ads,
+    required this.store,
   });
 
   @override
@@ -78,8 +108,8 @@ class RaisePickApp extends StatelessWidget {
       home: GameScreen(
         game: game,
         saves: saves,
-        ads: MockAdService(),
-        store: MockStoreService(),
+        ads: ads,
+        store: store,
         sound: sound,
         notifications: notifications,
       ),

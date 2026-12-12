@@ -774,7 +774,8 @@ class GameController extends ChangeNotifier {
   /// 날짜가 바뀌었으면 퀘스트 3개를 새로 뽑는다.
   void refreshQuests() {
     final today = dateKey(_now());
-    if (state.questDate == today && state.quests.isNotEmpty) return;
+    // 시계를 되돌려도 이미 지난 날짜의 퀘스트가 다시 열리지 않도록 '앞으로' 바뀐 경우만 갱신
+    if (today.compareTo(state.questDate) <= 0 && state.quests.isNotEmpty) return;
     final rng = math.Random(today.hashCode);
     final types = [...QuestType.values]..shuffle(rng);
     final scale = 1 + state.stats.prestigeCount * 0.2;
@@ -808,7 +809,9 @@ class GameController extends ChangeNotifier {
 
   /// 오늘 출석 보상을 아직 안 받았는지. 빠진 날이 있어도 처음으로 돌아가지 않고
   /// 다음 칸부터 이어서 받는다.
-  bool get loginAvailable => state.lastLoginDate != dateKey(_now());
+  // 날짜 문자열(yyyy-mm-dd)은 사전순 = 시간순. 시계를 되돌려 다시 받는 것을 막는다.
+  bool get loginAvailable =>
+      dateKey(_now()).compareTo(state.lastLoginDate) > 0;
 
   LoginReward get nextLoginReward => loginRewards[state.loginIndex % 7];
 
@@ -889,7 +892,12 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void markSeen() => state.lastSeen = _now();
+  /// 마지막 접속 시각은 앞으로만 움직인다. 기기 시계를 미래로 돌려 보상을 받은 뒤
+  /// 되돌려도, 실제 시간이 그 시각을 지나기 전까지는 오프라인 보상이 다시 쌓이지 않는다.
+  void markSeen() {
+    final now = _now();
+    if (now.isAfter(state.lastSeen)) state.lastSeen = now;
+  }
 
   // ================================================================ 설정·기타
 

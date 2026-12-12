@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-/// 보상형 광고. 실제 출시 때는 google_mobile_ads 로 구현한 클래스로 교체한다.
-/// (README 의 "광고/결제 연동" 참고)
+import '../game/game_controller.dart';
+
+/// 보상형 광고. 모바일은 [AdMobService], 웹·개발용은 [MockAdService].
 abstract class AdService {
   /// 광고를 끝까지 보면 true.
   Future<bool> showRewarded(BuildContext context, String placement);
@@ -78,6 +79,20 @@ class _MockAdDialogState extends State<_MockAdDialog> {
 enum StoreProduct { noAds, permanentDouble, starterPack }
 
 extension StoreProductInfo on StoreProduct {
+  /// App Store Connect / Play Console 에 등록할 상품 ID. 셋 다 "비소모성" 상품.
+  String get id => switch (this) {
+        StoreProduct.noAds => 'no_ads',
+        StoreProduct.permanentDouble => 'permanent_double',
+        StoreProduct.starterPack => 'starter_pack',
+      };
+
+  static StoreProduct? fromId(String id) {
+    for (final p in StoreProduct.values) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
   String get title => switch (this) {
         StoreProduct.noAds => '광고 제거',
         StoreProduct.permanentDouble => '영구 2배',
@@ -97,13 +112,36 @@ extension StoreProductInfo on StoreProduct {
       };
 }
 
-/// 인앱 결제. 실제 출시 때는 in_app_purchase 로 구현한 클래스로 교체한다.
+/// 구매(또는 복원)가 확정됐을 때 게임에 반영하는 함수.
+typedef PurchaseHandler = void Function(StoreProduct product, {required bool restored});
+
+/// 인앱 결제. 모바일은 [IapStoreService], 웹·개발용은 [MockStoreService].
 abstract class StoreService {
+  /// 결제 창을 띄우고, 구매가 완료되면 true.
   Future<bool> buy(BuildContext context, StoreProduct product);
+
+  /// 스토어에서 받아온 현지 가격. 없으면 기본 표기.
+  String priceOf(StoreProduct product) => product.price;
+
+  /// 이전에 산 상품 복원. 복원된 상품은 등록된 [PurchaseHandler] 로 전달된다.
+  Future<void> restore(BuildContext context);
+
+  /// 테스트용 가짜 결제인지 (상점 안내 문구용)
+  bool get isMock => false;
 }
 
 /// 개발용 가짜 결제: 확인 창만 띄우고 바로 성공 처리.
-class MockStoreService implements StoreService {
+class MockStoreService extends StoreService {
+  @override
+  bool get isMock => true;
+
+  @override
+  Future<void> restore(BuildContext context) async {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('테스트 버전: 복원할 구매 내역이 없어요')),
+    );
+  }
+
   @override
   Future<bool> buy(BuildContext context, StoreProduct product) async {
     final ok = await showDialog<bool>(
@@ -122,5 +160,25 @@ class MockStoreService implements StoreService {
       ),
     );
     return ok ?? false;
+  }
+}
+
+/// 구매한 상품을 게임에 반영한다. 복원일 때는 일회성 보상(부스트)은 다시 주지 않는다.
+void applyPurchase(GameController game, StoreProduct product,
+    {required bool restored}) {
+  game.analytics.log(restored ? 'purchase_restored' : 'purchase',
+      {'product': product.id});
+  switch (product) {
+    case StoreProduct.noAds:
+      game.setPurchased(noAds: true);
+    case StoreProduct.permanentDouble:
+      game.setPurchased(permanentDouble: true);
+    case StoreProduct.starterPack:
+      game.setPurchased(noAds: true);
+      if (!restored) {
+        for (var i = 0; i < 8; i++) {
+          game.activateBoost();
+        }
+      }
   }
 }

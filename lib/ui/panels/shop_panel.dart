@@ -69,29 +69,27 @@ class ShopPanel extends StatelessWidget {
             title: p.title,
             subtitle: p.description,
             badge: _owned(p) ? '보유' : null,
-            buttonLabel: _owned(p) ? '구매 완료' : p.price,
+            buttonLabel: _owned(p) ? '구매 완료' : store.priceOf(p),
             enabled: !_owned(p),
             onPressed: () async {
               if (!await store.buy(context, p)) return;
-              game.analytics.log('purchase', {'product': p.name});
-              switch (p) {
-                case StoreProduct.noAds:
-                  game.setPurchased(noAds: true);
-                case StoreProduct.permanentDouble:
-                  game.setPurchased(permanentDouble: true);
-                case StoreProduct.starterPack:
-                  game.setPurchased(noAds: true);
-                  for (var i = 0; i < 8; i++) {
-                    game.activateBoost();
-                  }
-              }
+              applyPurchase(game, p, restored: false);
             },
           ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Text('개발 버전: 광고와 결제는 테스트용이며 실제 결제가 일어나지 않아요.',
-              style: TextStyle(fontSize: 11)),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => store.restore(context),
+            icon: const Icon(Icons.restore, size: 18),
+            label: const Text('구매 복원'),
+          ),
         ),
+        if (store.isMock)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text('테스트 버전: 광고와 결제는 가짜이며 실제 결제가 일어나지 않아요.',
+                style: TextStyle(fontSize: 11)),
+          ),
         SectionHeader(
             '곡괭이 스킨 ${skins.where(game.skinUnlocked).length} / ${skins.length}',
             icon: Icons.palette),

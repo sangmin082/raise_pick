@@ -238,7 +238,9 @@ class _MineViewState extends State<MineView>
               (_rng.nextDouble() - 0.5) * _shake)
           : Offset.zero;
       final pickSize = _rockSize * 0.75;
-      const skillSize = 50.0;
+      // 화면이 낮은 폰에서도 스킬 버튼 3개가 다 들어가도록 크기를 줄인다
+      final skillSize = ((c.maxHeight - _barHeight - 16) / skills.length - 24)
+          .clamp(34.0, 50.0);
       _skillZone = Rect.fromLTWH(
           c.maxWidth - skillSize - 14, _barHeight + 8, skillSize + 14, skills.length * (skillSize + 22));
 
@@ -344,6 +346,13 @@ class _MineViewState extends State<MineView>
                   value: game.feverGauge, active: fever, time: _time,
                   height: math.min(_rockSize * 0.9, c.maxHeight - _barHeight - 60)),
             ),
+            // HP 바
+            Positioned(
+              left: c.maxWidth * 0.16,
+              right: c.maxWidth * 0.16,
+              top: _rockCenter.dy + _rockSize * 0.48,
+              child: _HpBar(ratio: hpRatio, hp: s.rockHp, max: maxHp, boss: boss),
+            ),
             // 스킬 버튼 (오른쪽)
             Positioned(
               right: 10,
@@ -357,13 +366,6 @@ class _MineViewState extends State<MineView>
                     ),
                 ],
               ),
-            ),
-            // HP 바
-            Positioned(
-              left: c.maxWidth * 0.16,
-              right: c.maxWidth * 0.16,
-              top: _rockCenter.dy + _rockSize * 0.48,
-              child: _HpBar(ratio: hpRatio, hp: s.rockHp, max: maxHp, boss: boss),
             ),
           ],
         ),

@@ -16,7 +16,7 @@ Flutter 로 만들었고 iOS / Android / Web 에서 동작합니다.
 | 환생 | 50층부터 가능. 고대 룬 획득 → 보유 룬당 +10%, 룬 스킬 6종 |
 | 업적 | 14개 계열, 하나당 공격력 +3% |
 | 일일 퀘스트 | 매일 3개, 골드 보상 |
-| 부스트 / 상점 | 광고 보고 2배 부스트 30분, 광고 제거·영구 2배·스타터 팩 (현재는 **테스트용 가짜 광고·결제**) |
+| 부스트 / 상점 | 광고 보고 2배 부스트 30분, 광고 제거·영구 2배·스타터 팩, 구매 복원 |
 | 피버 | 연타하면 게이지가 차고, 가득 차면 10초간 데미지 x3 |
 | 황금 바위 | 3% 확률로 등장, 골드 x10 |
 | 보물상자 | 70~150초마다 화면을 가로질러 날아감. 7초 안에 탭하면 골드 / 피버 / 부스트 |
@@ -57,12 +57,16 @@ lib/
   game/game_controller.dart   게임 규칙 전체 (UI 와 분리 → 테스트·시뮬레이션에서 그대로 사용)
   game/save_service.dart      로컬 저장 (shared_preferences)
   data/content.dart           스킬·피버·유물·출석·스킨·목표 정의
-  services/monetization.dart  광고·결제 인터페이스 + 테스트용 Mock
+  services/monetization.dart  광고·결제 인터페이스 + 테스트용 Mock + 구매 지급
+  services/admob.dart         AdMob 보상형 광고
+  services/store_iap.dart     인앱 결제 (구매·복원)
   services/analytics.dart     분석·리더보드 인터페이스 (현재 디버그 로그)
   services/sound.dart         효과음·BGM
   services/notifications.dart 로컬 알림
   ui/dialogs.dart             출석·유물·환생 힌트·공유·백업 대화상자
 tool/gen_sounds.py            효과음·BGM 생성 스크립트 (numpy)
+tool/render_icon_test.dart    앱 아이콘·시작 화면 이미지 생성
+docs/                         스토어 문구, 개인정보처리방침, 스크린샷
   ui/mine_view.dart           채굴 화면 (Ticker, 이펙트, 보스 타이머)
   ui/painters.dart            바위·곡괭이·동굴 배경을 코드로 그림 (이미지 에셋 없음)
   ui/panels/                  곡괭이 / 광부 / 환생 / 퀘스트 / 상점 탭
@@ -71,6 +75,7 @@ test/
   game_controller_test.dart
   balance_simulation_test.dart  가상 플레이어로 진행 속도 검증
   features_test.dart            피버·상자·스킬·유물·출석·목표·백업 등
+  anti_cheat_and_purchase_test.dart  시계 조작 방지, 구매·복원 지급
 ```
 
 ## 밸런스 조정
@@ -89,19 +94,67 @@ flutter test test/balance_simulation_test.dart
 
 환생 후 2회차는 30분 만에 80층에 도달합니다(룬 12개). 시뮬레이션은 스킬·상자·목표 보상도 사용합니다. 실제 플레이어는 오프라인 보상·퀘스트·부스트가 더해져 이보다 빠릅니다.
 
-## 출시 전 할 일
+## 광고·결제
 
-- [ ] **광고 연동**: `google_mobile_ads` 추가 → `AdService` 를 구현한 `AdMobService` 작성 → `main.dart` 의 `MockAdService()` 교체. AdMob 앱 ID 를 `AndroidManifest.xml` / `Info.plist` 에 등록
-- [ ] **인앱 결제 연동**: `in_app_purchase` 추가 → `StoreService` 구현 → App Store Connect / Play Console 에 상품(`no_ads`, `permanent_double`, `starter_pack`) 등록, 구매 복원 버튼 추가
-- [ ] **앱 아이콘·스플래시**: `flutter_launcher_icons`, `flutter_native_splash`
-- [ ] **번들 ID**: 현재 `com.raisepick.raise_pick` → 본인 도메인으로 변경
-- [ ] **iOS 서명**: Xcode 에서 팀 선택 또는 인증서·프로비저닝 프로파일 설정 (macOS 필요)
-- [ ] **Android 서명**: 업로드 키 생성 후 `android/key.properties` 설정
+- 모바일(Android/iOS)은 **실제 AdMob 보상형 광고**와 **스토어 인앱 결제**(`in_app_purchase`)를 씁니다. 웹은 가짜 광고·결제.
+- 광고 ID 를 넣지 않으면 Google 공식 **테스트 광고**가 나옵니다 (실수로 본인 광고를 눌러 계정이 정지되는 일을 막음).
+- 모바일에서도 가짜로 테스트하려면 `flutter run --dart-define=MOCK_MONETIZATION=true`
+- 상점에 **구매 복원** 버튼이 있고, 스타터 팩은 복원 시 광고 제거만 되돌려 받습니다.
+- 기기 시계를 앞뒤로 돌려 오프라인 보상·출석·일일 퀘스트를 반복해서 받는 것을 막습니다 (시간은 앞으로만 인정).
+
+## 출시용 빌드
+
+```bash
+flutter build appbundle --release \
+  --dart-define=ADMOB_REWARDED_ANDROID=ca-app-pub-xxxxxxxx/yyyyyyyy   # Play 스토어 (.aab)
+flutter build ipa --release \
+  --dart-define=ADMOB_REWARDED_IOS=ca-app-pub-xxxxxxxx/zzzzzzzz       # App Store (macOS)
+```
+
+**Android 서명 키** (한 번만, 키 파일과 비밀번호는 절대 잃어버리면 안 됨):
+
+```bash
+keytool -genkey -v -keystore android/app/upload-keystore.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+`android/key.properties` (git 에 올라가지 않음):
+
+```
+storePassword=비밀번호
+keyPassword=비밀번호
+keyAlias=upload
+storeFile=upload-keystore.jks
+```
+
+이 파일이 없으면 디버그 키로 서명되어 Play 스토어에 올릴 수 없습니다.
+
+**GitHub Actions** (`.github/workflows/ci.yml`): 푸시할 때마다 분석·테스트 후 APK/AAB 와 웹 빌드를 만들어 Actions 탭에 올립니다.
+저장소 Secrets 에 `ANDROID_KEYSTORE_BASE64`(`base64 -w0 upload-keystore.jks` 결과)와 `ANDROID_KEY_PROPERTIES`(위 파일 내용)를 넣으면 출시용으로 서명합니다.
+
+**아이콘·시작 화면**: `tool/render_icon_test.dart` 가 게임 그림으로 아이콘을 그립니다. 바꾸려면
+
+```bash
+flutter test tool/render_icon_test.dart
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
+
+**스토어 등록 자료**: `docs/store_listing.md` (설명 문구, 등급, 데이터 보안 답변), `docs/privacy_policy.md` (개인정보처리방침 초안), `docs/screenshots/` (1080x2160 스크린샷)
+
+## 출시 전 할 일 (본인 계정이 필요한 것)
+
+- [ ] **AdMob**: 앱 등록 → 앱 ID 를 `android/gradle.properties` 의 `admobAppId`, `ios/Flutter/*.xcconfig` 의 `ADMOB_APP_ID` 에 입력 → 보상형 광고 단위 ID 를 빌드 때 `--dart-define` 으로 전달
+- [ ] **인앱 상품 등록**: Play Console / App Store Connect 에 `no_ads`, `permanent_double`, `starter_pack` 을 **비소모성**으로 등록 (가격은 스토어 값이 자동 표시됨)
+- [ ] **번들 ID**: 현재 `com.raisepick.raise_pick` → 본인 도메인으로 변경 (스토어 등록 후에는 못 바꿈)
+- [ ] **Android 서명 키** 생성 (위 참고)
+- [ ] **iOS**: macOS + Xcode 에서 팀 선택, `cd ios && pod install`, Archive
+- [ ] **개인정보처리방침** 빈칸 채워 웹에 공개 → 주소를 스토어에 등록
 - [ ] **분석**: Firebase 프로젝트 생성 → `flutterfire configure` → `firebase_analytics` 로 `Analytics` 구현 → `main.dart` 의 `DebugAnalytics()` 교체 (이벤트 이름은 이미 코드에 있음)
 - [ ] **리더보드**: Game Center / Play Games 에 리더보드(최고 층) 등록 → `games_services` 로 `Leaderboard` 구현 → `GameController(leaderboard: ...)` 로 전달
 - [ ] **클라우드 저장**(선택): 지금은 백업 코드로 대체. Play Games 저장 게임 또는 Firebase 로 확장 가능
-- [ ] **알림 실제 기기 확인**: 에뮬레이터·실기기에서 권한 요청과 예약 알림 동작 확인
-- [ ] **시간 조작 방지**(선택): 오프라인 보상에 서버 시간 사용
+- [ ] **실기기 확인**: 광고(테스트 광고), 결제(라이선스 테스터 / TestFlight 샌드박스), 알림 권한과 예약 알림
+- [ ] **영수증 서버 검증**(선택): 매출이 커지면 결제 영수증을 서버에서 확인
 
 ## 라이선스
 
