@@ -26,7 +26,7 @@ DOCS = REPO + "/blob/main/docs"
 PRIVACY_URL = DOCS + "/privacy_policy.md"
 SUPPORT_URL = DOCS + "/support.md"
 COPYRIGHT = "2026 sangmin082"
-STORE_NAME = "곡괭이 키우기: 방치형 광산 RPG"
+STORE_NAME = "곡괭이 키우기"
 
 LOCALES = {
     "ko": {
