@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,8 +19,11 @@ import 'monetization.dart';
 class AdMobService implements AdService {
   static const _androidUnit = String.fromEnvironment('ADMOB_REWARDED_ANDROID',
       defaultValue: 'ca-app-pub-3940256099942544/5224354917');
+  // iOS: 릴리스 빌드는 실제 광고, 디버그 빌드는 테스트 광고 (본인 클릭으로 계정이 정지되지 않게)
   static const _iosUnit = String.fromEnvironment('ADMOB_REWARDED_IOS',
-      defaultValue: 'ca-app-pub-3940256099942544/1712485313');
+      defaultValue: kReleaseMode
+          ? 'ca-app-pub-1063542820867439/4136149451'
+          : 'ca-app-pub-3940256099942544/1712485313');
 
   String get _unitId => Platform.isIOS ? _iosUnit : _androidUnit;
 
