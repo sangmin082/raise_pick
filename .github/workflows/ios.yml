@@ -37,6 +37,45 @@ jobs:
           bundler-cache: true
           working-directory: ios
 
+      - name: 시크릿 확인
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 MATCH_PASSWORD MATCH_GIT_BASIC_AUTHORIZATION; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::시크릿이 없습니다:$missing — ios-certificates 의 'Provision app secrets' 를 repo=raise_pick 으로 실행하세요"
+            exit 1
+          fi
+
+      # 빌드(20분) 전에 App Store Connect 를 먼저 확인한다: 번들 ID 등록, 앱 레코드 확인,
+      # 내부 테스터, 인앱결제 3개 생성, 다음 빌드 번호
+      - name: App Store Connect 준비
+        id: asc
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key_path="$RUNNER_TEMP/AuthKey.p8"
+          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then
+            printf '%s\n' "$ASC_KEY_P8" > "$key_path"
+          else
+            printf '%s' "$ASC_KEY_P8" | base64 --decode > "$key_path"
+          fi
+          export ASC_KEY_PATH="$key_path"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/asc.py \
+            --bundle-id com.raisepick.game --name "곡괭이 키우기: 방치형 광산 RPG" \
+            --min-build "${{ github.run_number }}"
+
       - run: flutter pub get
       - run: flutter test
 
@@ -57,7 +96,7 @@ jobs:
             args+=("--dart-define=ADMOB_REWARDED_IOS=$ADMOB_REWARDED_IOS")
           fi
           flutter build ios --release --no-codesign \
-            --build-number=${{ github.run_number }} "${args[@]}"
+            --build-number=${{ steps.asc.outputs.build_number }} "${args[@]}"
 
       - name: 서명 + TestFlight 업로드
         working-directory: ios

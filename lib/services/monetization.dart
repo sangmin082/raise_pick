@@ -81,10 +81,12 @@ enum StoreProduct { noAds, permanentDouble, starterPack }
 
 extension StoreProductInfo on StoreProduct {
   /// App Store Connect / Play Console 에 등록할 상품 ID. 셋 다 "비소모성" 상품.
+  /// App Store 상품 ID 는 같은 개발자 계정의 다른 앱과 겹치면 안 되므로 번들 ID 를 앞에 붙인다.
+  /// (scripts/asc.py 의 IAPS 와 같아야 한다)
   String get id => switch (this) {
-        StoreProduct.noAds => 'no_ads',
-        StoreProduct.permanentDouble => 'permanent_double',
-        StoreProduct.starterPack => 'starter_pack',
+        StoreProduct.noAds => 'com.raisepick.game.no_ads',
+        StoreProduct.permanentDouble => 'com.raisepick.game.permanent_double',
+        StoreProduct.starterPack => 'com.raisepick.game.starter_pack',
       };
 
   static StoreProduct? fromId(String id) {
