@@ -32,6 +32,8 @@ STORE_NAME = "곡괭이 키우기"
 LOCALES = {
     "ko": {
         "subtitle": "톡톡 캐고 쑥쑥 키우는 방치형 광산",
+        # 업데이트할 때마다 바꾼다 (첫 버전에는 쓰이지 않음)
+        "whatsNew": "광고 보상이 더 안정적으로 나오도록 개선했어요.\n자잘한 문제를 고쳤어요.",
         "promotionalText": "탭 한 번에 바위가 와장창! 곡괭이를 12단계로 진화시키고, 보스를 부수고, 유물을 모아 끝없는 광산 깊은 곳으로.",
         "keywords": "방치형,클리커,키우기,광산,곡괭이,탭,채굴,RPG,강화,진화,오프라인,환생,보스",
         "description": """탭 한 번에 바위가 부서지는 짜릿한 손맛!
@@ -149,24 +151,38 @@ def upload(kind, attributes, relationships, path):
 
 # ---------------------------------------------------------------- 단계들
 
-def editable_version(app_id):
+def app_version():
+    """pubspec.yaml 의 version (1.0.1+1 → 1.0.1)"""
+    text = (ROOT / "pubspec.yaml").read_text()
+    return re.search(r"^version:\s*([0-9.]+)", text, re.M).group(1)
+
+
+def editable_version(app_id, target):
+    """target 버전을 고칠 수 있는 상태로 돌려준다. 없으면 만든다. 돌려주는 값: (버전, 첫 버전인지)"""
     versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions",
                     {"filter[platform]": "IOS", "limit": 20})["data"]
     states = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+    first = not any(v["attributes"].get("versionString") != target for v in versions)
     for version in versions:
         state = version["attributes"].get("appVersionState") or version["attributes"].get("appStoreState")
         if state in states:
-            return version
-    if versions:
-        raise ApiError(f"고칠 수 있는 버전이 없습니다 (상태 {versions[0]['attributes'].get('appStoreState')})")
-    return call("POST", "/v1/appStoreVersions", body={"data": {
+            if version["attributes"].get("versionString") != target:
+                call("PATCH", f"/v1/appStoreVersions/{version['id']}", body={"data": {
+                    "type": "appStoreVersions", "id": version["id"], "attributes": {"versionString": target}}})
+                print(f"고칠 수 있는 버전의 번호를 {target}(으)로 바꿨습니다")
+            return version, first
+    if any(v["attributes"].get("versionString") == target for v in versions):
+        raise ApiError(f"버전 {target}은(는) 이미 심사 중이거나 출시됐습니다 — pubspec.yaml 의 version 을 올리세요")
+    made = call("POST", "/v1/appStoreVersions", body={"data": {
         "type": "appStoreVersions",
-        "attributes": {"platform": "IOS", "versionString": "1.0"},
+        "attributes": {"platform": "IOS", "versionString": target},
         "relationships": {"app": ref("apps", app_id)},
     }})["data"]
+    print(f"새 버전 {target}을(를) 만들었습니다")
+    return made, first
 
 
-def set_version_texts(version_id):
+def set_version_texts(version_id, first):
     """버전 현지화(설명·키워드·지원 URL). 돌려주는 값: locale → 현지화 ID"""
     existing = {loc["attributes"]["locale"]: loc["id"] for loc in call(
         "GET", f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", {"limit": 50})["data"]}
@@ -176,6 +192,8 @@ def set_version_texts(version_id):
                       "promotionalText": text["promotionalText"], "supportUrl": SUPPORT_URL,
                       # AdMob 이 app-ads.txt 를 찾는 개발자 웹사이트
                       "marketingUrl": MARKETING_URL}
+        if not first:
+            attributes["whatsNew"] = text["whatsNew"]
         # 계정의 기본 한국어 로케일이 ko가 아니라 ko-KR로 잡혀 있을 수도 있다
         match = next((key for key in existing if key == locale or key.split("-")[0] == locale), None)
 
@@ -354,11 +372,13 @@ def set_iap_review(spec, iap):
            {"inAppPurchaseV2": ref("inAppPurchases", iap)}, IAP_SCREENSHOT)
 
 
-def attach_build(app_id, version_id):
+def attach_build(app_id, version_id, target):
+    """target 버전으로 올라온, 처리가 끝난 가장 최근 빌드를 붙인다"""
     builds = call("GET", "/v1/builds", {"filter[app]": app_id, "filter[processingState]": "VALID",
+                                        "filter[preReleaseVersion.version]": target,
                                         "sort": "-uploadedDate", "limit": 5})["data"]
     if not builds:
-        raise ApiError("처리가 끝난 빌드가 없습니다")
+        raise ApiError(f"버전 {target}으로 처리가 끝난 빌드가 없습니다 — iOS TestFlight 를 돌리고 10~30분 뒤 다시 실행하세요")
     build = builds[0]
     call("PATCH", f"/v1/appStoreVersions/{version_id}/relationships/build", body=ref("builds", build["id"]))
     print(f"빌드 {build['attributes'].get('version')}을 붙였습니다")
@@ -492,7 +512,8 @@ def main():
         raise SystemExit("::error::App Store Connect에 앱이 없습니다. 먼저 iOS TestFlight 워크플로의 안내를 따라 주세요")
     app_id = app["id"]
 
-    version = step("버전 1.0 준비", lambda: editable_version(app_id))
+    target = app_version()
+    version, first = step(f"버전 {target} 준비", lambda: editable_version(app_id, target)) or (None, True)
     territories = step("지역 목록", lambda: [t["id"] for t in call("GET", "/v1/territories", {"limit": 200})["data"]])
 
     step("콘텐츠 권리(제3자 콘텐츠 없음)", lambda: call("PATCH", f"/v1/apps/{app_id}", body={"data": {
@@ -512,8 +533,8 @@ def main():
         version_id = version["id"]
         step("저작권 표시", lambda: call("PATCH", f"/v1/appStoreVersions/{version_id}", body={"data": {
             "type": "appStoreVersions", "id": version_id, "attributes": {"copyright": COPYRIGHT}}}))
-        localizations = set_version_texts(version_id)
-        step("빌드 연결", lambda: attach_build(app_id, version_id))
+        localizations = set_version_texts(version_id, first)
+        step("빌드 연결", lambda: attach_build(app_id, version_id, target))
         step("심사 메모·연락처", lambda: set_review_detail(version_id))
         if localizations.get("ko") and not args.no_screenshots:
             step("스크린샷(6.9형)", lambda: upload_screenshots(localizations["ko"]))
