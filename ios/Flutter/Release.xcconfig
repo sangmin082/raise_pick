@@ -1,0 +1,4 @@
+#include "Generated.xcconfig"
+
+// AdMob 앱 ID. 출시 전 본인 ID 로 교체 (지금은 Google 테스트 앱 ID)
+ADMOB_APP_ID=ca-app-pub-3940256099942544~1458002511
