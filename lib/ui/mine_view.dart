@@ -39,6 +39,8 @@ class _MineViewState extends State<MineView>
 
   final List<FloatingText> _texts = [];
   final List<Particle> _particles = [];
+  final List<Impact> _impacts = [];
+  double _emberAcc = 0;
   final _effectsRepaint = ValueNotifier<int>(0);
 
   double _swing = 0; // 곡괭이 휘두르기 0..1
@@ -48,6 +50,7 @@ class _MineViewState extends State<MineView>
   double _rockSize = 200;
   Rect _chestRect = Rect.zero;
   Rect _skillZone = Rect.zero;
+  Size _viewSize = Size.zero;
   bool _musicStarted = false;
 
   static const double _barHeight = 96;
@@ -91,15 +94,45 @@ class _MineViewState extends State<MineView>
     _texts.removeWhere((t) => t.age >= t.life);
     for (final p in _particles) {
       p.age += dt;
-      p.velocity += Offset(0, 900 * dt);
+      p.velocity += Offset(0, 900 * p.gravity * dt);
+      if (p.kind == ParticleKind.ember) {
+        p.velocity = Offset(math.sin(p.age * 6 + p.spin) * 30, p.velocity.dy);
+      }
       p.position += p.velocity * dt;
+      p.rotation += p.spin * dt;
     }
     _particles.removeWhere((p) => p.age >= p.life);
+    for (final im in _impacts) {
+      im.age += dt;
+    }
+    _impacts.removeWhere((im) => im.age >= im.life);
+    // 피버 중엔 화면 아래에서 불씨가 피어오른다
+    if (game.feverActive && _viewSize != Size.zero) {
+      _emberAcc += dt * 36;
+      while (_emberAcc >= 1) {
+        _emberAcc -= 1;
+        _particles.add(Particle(
+          Offset(_rng.nextDouble() * _viewSize.width, _viewSize.height + 6),
+          Offset(0, -(90 + _rng.nextDouble() * 140)),
+          _rng.nextBool() ? const Color(0xFFFF7A2E) : Pal.lamp,
+          1.6 + _rng.nextDouble() * 2.4,
+          1.4 + _rng.nextDouble() * 1.2,
+          kind: ParticleKind.ember,
+          gravity: 0,
+          spin: _rng.nextDouble() * 6,
+        ));
+      }
+    }
     _effectsRepaint.value++;
     setState(() {});
   }
 
   void _addText(FloatingText t) {
+    if (t.coin) {
+      // 바위가 연달아 깨질 때 골드 숫자가 겹겹이 쌓이지 않도록 최근 것 하나만 남긴다
+      _texts.removeWhere((o) => o.coin && o.age < 0.6);
+      t.position += Offset((_rng.nextDouble() - 0.5) * 40, 0);
+    }
     _texts.add(t);
     if (_texts.length > 40) _texts.removeAt(0);
   }
@@ -109,25 +142,29 @@ class _MineViewState extends State<MineView>
     final biome = Balance.biomeFor(game.state.floor);
     switch (e) {
       case RockBrokenEvent(:final gold, :final wasBoss, :final wasGolden):
-        _burst(_rockCenter, wasBoss || wasGolden ? 40 : 18, [
-          if (wasGolden) ...[Colors.amber, Colors.yellowAccent, Colors.white]
-          else ...[biome.rockLight, biome.rockDark, Colors.amber],
-        ]);
+        _burst(_rockCenter, wasBoss || wasGolden ? 26 : 14,
+            wasGolden
+                ? const [Color(0xFFFFD36B), Color(0xFFE8A93A), Color(0xFFFFF1C2)]
+                : [biome.rockLight, biome.rockDark, biome.rockLight]);
+        _sparkles(_rockCenter, wasBoss || wasGolden ? 16 : 6);
+        _impacts.add(Impact(_rockCenter, _rockSize * 0.32, crit: true, life: 0.22));
         _addText(FloatingText(
           '+${gold.format()}',
           _rockCenter + Offset(0, -_rockSize * 0.35),
-          Colors.amberAccent,
-          wasBoss || wasGolden ? 30 : 22,
+          _goldText,
+          wasBoss || wasGolden ? 30 : 23,
           life: 1.2,
+          coin: true,
         ));
         sound.play(Sfx.breakRock, volume: 0.7);
         sound.play(wasGolden ? Sfx.sparkle : Sfx.coin, volume: 0.5);
       case RockSpawnedEvent(:final golden, :final boss):
         if (golden) {
           sound.play(Sfx.sparkle, volume: 0.6);
+          _sparkles(_rockCenter, 10);
           _addText(FloatingText('황금 바위!', _rockCenter - Offset(0, _rockSize * 0.55),
-              Colors.yellowAccent, 24,
-              life: 1.4));
+              _goldText, 26,
+              life: 1.4, tilt: -0.06));
         }
         if (boss && game.bossTimeLeft != null) sound.play(Sfx.boss, volume: 0.7);
       case AutoStrikeEvent(:final damage, :final crit):
@@ -138,7 +175,7 @@ class _MineViewState extends State<MineView>
           _rockCenter +
               Offset((_rng.nextDouble() - 0.5) * _rockSize * 0.6,
                   (_rng.nextDouble() - 0.5) * _rockSize * 0.4),
-          crit ? Colors.orangeAccent : Colors.lightBlueAccent,
+          crit ? _critText : const Color(0xFFBFE6F2),
           crit ? 20 : 15,
           life: 0.6,
         ));
@@ -147,34 +184,62 @@ class _MineViewState extends State<MineView>
         if (started) {
           sound.play(Sfx.fever, volume: 0.8);
           _shake = 12;
-          _addText(FloatingText('피버! 공격력 x${feverDamageMultiplier.toStringAsFixed(0)}',
-              _rockCenter - Offset(0, _rockSize * 0.6), Colors.deepOrangeAccent, 30,
-              life: 1.5));
+          _addText(FloatingText('FEVER!',
+              _rockCenter - Offset(0, _rockSize * 0.62), const Color(0xFFFF8A3D), 40,
+              life: 1.5,
+              tilt: -0.08,
+              caption: '공격력 x${feverDamageMultiplier.toStringAsFixed(0)}'));
         }
       case SkillUsedEvent(:final skill):
         sound.play(Sfx.skill, volume: 0.8);
         _addText(FloatingText(skill.name, _rockCenter - Offset(0, _rockSize * 0.6),
-            skill.color, 28,
-            life: 1.4));
+            Color.lerp(skill.color, Colors.white, 0.25)!, 30,
+            life: 1.4, tilt: -0.05));
       default:
         break;
     }
   }
 
+  static const _goldText = Color(0xFFFFD36B);
+  static const _critText = Color(0xFFFF8A3D);
+
+  /// 돌 파편: 외곽선 있는 조각이 빙글빙글 튀었다 떨어진다.
   void _burst(Offset at, int count, List<Color> colors) {
     for (var i = 0; i < count; i++) {
       final a = _rng.nextDouble() * 2 * math.pi;
-      final speed = 150 + _rng.nextDouble() * 350;
+      final speed = 160 + _rng.nextDouble() * 320;
       _particles.add(Particle(
         at + Offset((_rng.nextDouble() - 0.5) * 40, (_rng.nextDouble() - 0.5) * 40),
-        Offset(math.cos(a) * speed, math.sin(a) * speed - 250),
+        Offset(math.cos(a) * speed, math.sin(a) * speed - 260),
         colors[_rng.nextInt(colors.length)],
-        4 + _rng.nextDouble() * 7,
+        7 + _rng.nextDouble() * 9,
         0.6 + _rng.nextDouble() * 0.5,
+        rotation: _rng.nextDouble() * math.pi * 2,
+        spin: (_rng.nextDouble() - 0.5) * 18,
       ));
     }
     // 화면에 너무 많이 쌓이지 않도록
     if (_particles.length > 300) _particles.removeRange(0, _particles.length - 300);
+  }
+
+  /// 반짝이: 네 갈래 별이 천천히 흩어진다.
+  void _sparkles(Offset at, int count) {
+    for (var i = 0; i < count; i++) {
+      final a = _rng.nextDouble() * 2 * math.pi;
+      final speed = 60 + _rng.nextDouble() * 160;
+      _particles.add(Particle(
+        at + Offset((_rng.nextDouble() - 0.5) * _rockSize * 0.5,
+            (_rng.nextDouble() - 0.5) * _rockSize * 0.4),
+        Offset(math.cos(a) * speed, math.sin(a) * speed - 80),
+        _rng.nextBool() ? const Color(0xFFFFE27A) : Colors.white,
+        5 + _rng.nextDouble() * 6,
+        0.7 + _rng.nextDouble() * 0.5,
+        kind: ParticleKind.sparkle,
+        gravity: 0.15,
+        rotation: _rng.nextDouble(),
+        spin: (_rng.nextDouble() - 0.5) * 4,
+      ));
+    }
   }
 
   void _onPointerDown(PointerDownEvent e) {
@@ -189,9 +254,12 @@ class _MineViewState extends State<MineView>
       final reward = game.openChest();
       if (reward != null) {
         sound.play(Sfx.sparkle);
-        _burst(_chestRect.center, 30, [Colors.amber, Colors.yellowAccent, Colors.white]);
-        _addText(FloatingText(reward.label, _chestRect.center, Colors.yellowAccent, 22,
-            life: 1.6));
+        _burst(_chestRect.center, 12,
+            const [Color(0xFF9A5E2C), Color(0xFFB0703A), Color(0xFF55545C)]);
+        _sparkles(_chestRect.center, 18);
+        _impacts.add(Impact(_chestRect.center, 46, crit: true, life: 0.25));
+        _addText(FloatingText(reward.label, _chestRect.center, _goldText, 24,
+            life: 1.6, tilt: -0.05));
         widget.onChestOpened(reward);
       }
       return;
@@ -200,17 +268,21 @@ class _MineViewState extends State<MineView>
     _swing = 1;
     _flash = 1;
     _shake = result.crit ? 10 : 4;
-    final pos = p + Offset((_rng.nextDouble() - 0.5) * 30, -20);
+    final pos = p + Offset((_rng.nextDouble() - 0.5) * 30, -26);
+    _impacts.add(Impact(p, result.crit ? 34 : 20,
+        crit: result.crit, angle: _rng.nextDouble()));
     _addText(FloatingText(
-      result.crit ? '치명타! ${result.damage.format()}' : result.damage.format(),
+      result.damage.format(),
       pos,
-      result.crit ? Colors.orangeAccent : Colors.white,
-      result.crit ? 28 : 20,
+      result.crit ? _critText : Pal.text,
+      result.crit ? 30 : 20,
+      tilt: result.crit ? (_rng.nextDouble() - 0.5) * 0.3 : 0,
+      caption: result.crit ? '치명타!' : null,
     ));
     final biome = Balance.biomeFor(game.state.floor);
     _burst(
       _rockCenter + Offset(_rockSize * 0.25, -_rockSize * 0.1),
-      result.crit ? 8 : 4,
+      result.crit ? 6 : 3,
       [biome.rockLight, biome.rockDark],
     );
     sound.play(result.crit ? Sfx.crit : Sfx.tap, volume: result.crit ? 0.8 : 0.5);
@@ -233,6 +305,7 @@ class _MineViewState extends State<MineView>
     return LayoutBuilder(builder: (context, c) {
       _rockSize = math.min(c.maxWidth * 0.58, c.maxHeight * 0.52) *
           (boss ? 1.12 : 1.0);
+      _viewSize = Size(c.maxWidth, c.maxHeight);
       _rockCenter = Offset(c.maxWidth / 2, c.maxHeight * 0.56);
       final shakeOffset = _shake > 0
           ? Offset((_rng.nextDouble() - 0.5) * _shake,
@@ -275,10 +348,11 @@ class _MineViewState extends State<MineView>
                       gradient: RadialGradient(
                         colors: [
                           Colors.transparent,
-                          Colors.deepOrange.withValues(
-                              alpha: 0.30 + 0.12 * math.sin(_time * 10)),
+                          const Color(0xFFE0571C).withValues(
+                              alpha: 0.28 + 0.1 * math.sin(_time * 10)),
+                          const Color(0xFF7A1E08).withValues(alpha: 0.55),
                         ],
-                        stops: const [0.55, 1],
+                        stops: const [0.5, 0.88, 1],
                       ),
                     ),
                   ),
@@ -328,7 +402,7 @@ class _MineViewState extends State<MineView>
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
-                  painter: EffectsPainter(_texts, _particles, _effectsRepaint),
+                  painter: EffectsPainter(_texts, _particles, _impacts, _effectsRepaint),
                 ),
               ),
             ),

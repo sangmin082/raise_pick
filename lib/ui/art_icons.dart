@@ -22,7 +22,13 @@ class ArtIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = CustomPaint(size: Size.square(size), painter: _ArtPainter(id));
+    // 부모가 더 큰 크기를 강요해도 지정한 크기로 가운데에 그린다
+    final icon = Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox.square(
+          dimension: size, child: CustomPaint(painter: _ArtPainter(id))),
+    );
     if (!dim) return icon;
     return Opacity(
       opacity: 0.45,

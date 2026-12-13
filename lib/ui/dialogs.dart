@@ -161,15 +161,21 @@ Future<void> showRelicDialog(BuildContext context, RelicDef relic, int level) {
   return showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: Container(
-        width: 72,
-        height: 72,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: relic.color.withValues(alpha: 0.2),
-          boxShadow: [BoxShadow(color: relic.color.withValues(alpha: 0.6), blurRadius: 20)],
+      icon: Center(
+        child: Container(
+          width: 84,
+          height: 84,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color.lerp(Pal.slab, relic.color, 0.25),
+            border: Border.all(color: Pal.edge, width: 3),
+            boxShadow: const [
+              BoxShadow(color: Pal.edge, offset: Offset(0, 4), blurRadius: 0)
+            ],
+          ),
+          alignment: Alignment.center,
+          child: ArtIcon(relic.id, size: 54),
         ),
-        child: ArtIcon(relic.id, size: 48),
       ),
       title: Text(level == 1 ? '새 유물 발견!' : '유물 강화!'),
       content: Text('${relic.name}  Lv.$level\n레벨당 ${relic.perLevel}',

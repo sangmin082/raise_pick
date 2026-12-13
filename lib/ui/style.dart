@@ -562,6 +562,14 @@ class GlyphIcon extends StatelessWidget {
       size: Size.square(size), painter: _GlyphPainter(glyph, color));
 }
 
+/// 엽전 하나를 [c] 중심, 반지름 [r] 로 그린다 (이펙트에서도 사용).
+void paintCoin(Canvas canvas, Offset c, double r) {
+  canvas.save();
+  canvas.translate(c.dx - r, c.dy - r);
+  _CoinPainter().paint(canvas, Size.square(r * 2));
+  canvas.restore();
+}
+
 class _CoinPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {

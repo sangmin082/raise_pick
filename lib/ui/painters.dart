@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/balance.dart';
+import 'style.dart' show paintCoin;
 
 /// 동굴 배경: 세로 그라데이션 + 벽면 돌 무늬.
 class CaveBackgroundPainter extends CustomPainter {
@@ -362,7 +363,7 @@ class PickaxePainter extends CustomPainter {
       old.tier != tier || old.skin != skin;
 }
 
-/// 데미지 숫자와 파편 이펙트.
+/// 떠오르는 글씨 (데미지, 골드, 알림).
 class FloatingText {
   final String text;
   Offset position;
@@ -370,9 +371,20 @@ class FloatingText {
   final double size;
   double age = 0;
   final double life;
+
+  /// 글씨 앞에 엽전을 그린다 (골드 획득)
+  final bool coin;
+
+  /// 살짝 기울기 (라디안)
+  final double tilt;
+
+  /// 위에 작게 붙는 글씨 (예: 치명타!)
+  final String? caption;
   FloatingText(this.text, this.position, this.color, this.size,
-      {this.life = 0.9});
+      {this.life = 0.9, this.coin = false, this.tilt = 0, this.caption});
 }
+
+enum ParticleKind { shard, sparkle, ember }
 
 class Particle {
   Offset position;
@@ -381,45 +393,184 @@ class Particle {
   final double size;
   double age = 0;
   final double life;
-  Particle(this.position, this.velocity, this.color, this.size, this.life);
+  final ParticleKind kind;
+  double rotation;
+  final double spin;
+
+  /// 1 = 보통 중력, 음수면 떠오름 (불씨)
+  final double gravity;
+  Particle(this.position, this.velocity, this.color, this.size, this.life,
+      {this.kind = ParticleKind.shard,
+      this.rotation = 0,
+      this.spin = 0,
+      this.gravity = 1});
 }
+
+/// 탭한 자리의 만화풍 충격 별.
+class Impact {
+  final Offset position;
+  final double size;
+  final bool crit;
+  final double angle;
+  double age = 0;
+  final double life;
+  Impact(this.position, this.size, {this.crit = false, this.angle = 0, this.life = 0.16});
+}
+
+const _edge = Color(0xFF0A0705);
 
 class EffectsPainter extends CustomPainter {
   final List<FloatingText> texts;
   final List<Particle> particles;
-  EffectsPainter(this.texts, this.particles, Listenable repaint)
+  final List<Impact> impacts;
+  EffectsPainter(this.texts, this.particles, this.impacts, Listenable repaint)
       : super(repaint: repaint);
+
+  static final _shard = Path()
+    ..moveTo(0, -1)
+    ..lineTo(0.95, 0.55)
+    ..lineTo(-0.2, 0.9)
+    ..lineTo(-0.85, 0.2)
+    ..close();
+
+  static Path _star(double r1, double r2, int n) {
+    final p = Path();
+    for (var i = 0; i < n * 2; i++) {
+      final r = i.isEven ? r1 : r2;
+      final a = -math.pi / 2 + i * math.pi / n;
+      final o = Offset(math.cos(a) * r, math.sin(a) * r);
+      i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+    }
+    return p..close();
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    final outline = Paint()
+      ..color = _edge
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+
     for (final p in particles) {
-      final a = (1 - p.age / p.life).clamp(0.0, 1.0);
-      canvas.drawRect(
-        Rect.fromCenter(center: p.position, width: p.size, height: p.size),
-        Paint()..color = p.color.withValues(alpha: a),
-      );
+      final t = p.age / p.life;
+      // 끝 30% 동안만 사라짐
+      final a = t < 0.7 ? 1.0 : (1 - (t - 0.7) / 0.3).clamp(0.0, 1.0);
+      canvas.save();
+      canvas.translate(p.position.dx, p.position.dy);
+      switch (p.kind) {
+        case ParticleKind.shard:
+          canvas.rotate(p.rotation);
+          canvas.scale(p.size / 2);
+          canvas.drawPath(_shard, Paint()..color = p.color.withValues(alpha: a));
+          canvas.drawPath(
+              _shard,
+              outline
+                ..strokeWidth = 3 / p.size
+                ..color = _edge.withValues(alpha: a));
+        case ParticleKind.sparkle:
+          final s = p.size * (0.6 + 0.4 * math.sin(t * math.pi));
+          canvas.rotate(p.rotation);
+          canvas.drawPath(_star(s, s * 0.28, 4), Paint()..color = p.color.withValues(alpha: a));
+          canvas.drawCircle(Offset.zero, s * 0.22, Paint()..color = Colors.white.withValues(alpha: a));
+        case ParticleKind.ember:
+          canvas.drawCircle(Offset.zero, p.size * 1.8,
+              Paint()..color = p.color.withValues(alpha: a * 0.25));
+          canvas.drawCircle(Offset.zero, p.size, Paint()..color = p.color.withValues(alpha: a));
+          canvas.drawCircle(Offset.zero, p.size * 0.45,
+              Paint()..color = const Color(0xFFFFF4C0).withValues(alpha: a));
+      }
+      canvas.restore();
     }
+
+    for (final im in impacts) {
+      final t = (im.age / im.life).clamp(0.0, 1.0);
+      final scale = 0.55 + 0.6 * Curves.easeOut.transform(t);
+      final a = 1 - t * t;
+      canvas.save();
+      canvas.translate(im.position.dx, im.position.dy);
+      canvas.rotate(im.angle);
+      canvas.scale(scale);
+      final r = im.size;
+      final star = _star(r, r * 0.45, im.crit ? 9 : 7);
+      canvas.drawPath(
+          star,
+          Paint()
+            ..color = (im.crit ? const Color(0xFFFFB238) : Colors.white)
+                .withValues(alpha: a));
+      canvas.drawPath(
+          star,
+          outline
+            ..strokeWidth = 3
+            ..color = _edge.withValues(alpha: a));
+      if (im.crit) {
+        canvas.drawPath(_star(r * 0.55, r * 0.25, 9),
+            Paint()..color = Colors.white.withValues(alpha: a));
+      }
+      canvas.restore();
+    }
+
     for (final t in texts) {
-      final a = (1 - t.age / t.life).clamp(0.0, 1.0);
-      final pop = t.age < 0.1 ? 0.7 + t.age * 3 : 1.0;
-      final tp = TextPainter(
-        text: TextSpan(
-          text: t.text,
-          style: TextStyle(
-            fontFamily: 'Jua',
-            fontSize: t.size * pop,
-            color: t.color.withValues(alpha: a),
-            shadows: [
-              Shadow(
-                  color: Colors.black.withValues(alpha: a),
-                  offset: const Offset(2, 2),
-                  blurRadius: 0),
-            ],
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, t.position - Offset(tp.width / 2, tp.height / 2));
+      final k = t.age / t.life;
+      final a = k < 0.65 ? 1.0 : (1 - (k - 0.65) / 0.35).clamp(0.0, 1.0);
+      // 튀어나오며 커졌다가 제자리
+      final pop = t.age < 0.16
+          ? Curves.easeOutBack.transform((t.age / 0.16).clamp(0.0, 1.0)) * 1.0
+          : 1.0;
+      final fs = t.size * (0.5 + 0.5 * pop);
+      TextPainter tp(String s, double size, Color c, {bool stroke = false}) =>
+          TextPainter(
+            text: TextSpan(
+              text: s,
+              style: TextStyle(
+                fontFamily: 'Jua',
+                fontSize: size,
+                height: 1,
+                foreground: stroke
+                    ? (Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = size * 0.2
+                      ..strokeJoin = StrokeJoin.round
+                      ..color = _edge.withValues(alpha: a))
+                    : null,
+                color: stroke ? null : c.withValues(alpha: a),
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+
+      final body = tp(t.text, fs, t.color);
+      final bodyStroke = tp(t.text, fs, t.color, stroke: true);
+      final coinR = t.coin ? fs * 0.42 : 0.0;
+      final totalW = body.width + (t.coin ? coinR * 2 + fs * 0.15 : 0);
+
+      canvas.save();
+      canvas.translate(t.position.dx, t.position.dy);
+      canvas.rotate(t.tilt);
+      var x = -totalW / 2;
+      final y = -body.height / 2;
+      if (t.coin) {
+        canvas.save();
+        canvas.translate(0, fs * 0.06);
+        paintCoin(canvas, Offset(x + coinR, 0), coinR);
+        canvas.restore();
+        x += coinR * 2 + fs * 0.15;
+      }
+      // 아래로 떨어지는 단단한 그림자
+      canvas.save();
+      canvas.translate(0, fs * 0.09);
+      bodyStroke.paint(canvas, Offset(x, y));
+      canvas.restore();
+      bodyStroke.paint(canvas, Offset(x, y));
+      body.paint(canvas, Offset(x, y));
+      if (t.caption != null) {
+        final cs = fs * 0.5;
+        final cap = tp(t.caption!, cs, const Color(0xFFFFF1C2));
+        final capS = tp(t.caption!, cs, Colors.white, stroke: true);
+        final o = Offset(-cap.width / 2, y - cap.height * 0.95);
+        capS.paint(canvas, o);
+        cap.paint(canvas, o);
+      }
+      canvas.restore();
     }
   }
 
@@ -427,8 +578,7 @@ class EffectsPainter extends CustomPainter {
   bool shouldRepaint(EffectsPainter old) => true;
 }
 
-
-/// 보물 상자.
+/// 보물 상자: 나무판 + 쇠띠 + 리벳, 뒤로 도는 빛줄기.
 class ChestPainter extends CustomPainter {
   final double time;
   ChestPainter(this.time);
@@ -436,37 +586,102 @@ class ChestPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    // 빛
-    canvas.drawCircle(
-      Offset(w / 2, h / 2),
-      w * (0.55 + 0.05 * math.sin(time * 8)),
-      Paint()
-        ..color = const Color(0xFFFFE082).withValues(alpha: 0.45)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
-    );
-    final body = RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.1, h * 0.45, w * 0.8, h * 0.45), Radius.circular(w * 0.06));
-    canvas.drawRRect(body, Paint()..color = const Color(0xFF8D5524));
+    final c = Offset(w / 2, h * 0.55);
+
+    // 빛줄기 (흐림 효과 없이 반투명 쐐기)
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(time * 0.8);
+    final ray = Paint()..color = const Color(0xFFFFE082).withValues(alpha: 0.28);
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4;
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, 0)
+            ..lineTo(math.cos(a - 0.14) * w * 0.85, math.sin(a - 0.14) * w * 0.85)
+            ..lineTo(math.cos(a + 0.14) * w * 0.85, math.sin(a + 0.14) * w * 0.85)
+            ..close(),
+          ray);
+    }
+    canvas.restore();
+
+    // 들썩들썩
+    final wiggle = math.sin(time * 14) * 0.06 * (math.sin(time * 2) > 0.3 ? 1 : 0);
+    canvas.save();
+    canvas.translate(c.dx, h * 0.9);
+    canvas.rotate(wiggle);
+    canvas.translate(-c.dx, -h * 0.9);
+
+    final ol = Paint()
+      ..color = _edge
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.045
+      ..strokeJoin = StrokeJoin.round;
+    const wood = Color(0xFF9A5E2C);
+    const woodDark = Color(0xFF6A3E1B);
+    const iron = Color(0xFF55545C);
+    const gold = Color(0xFFFFC94A);
+
+    final body = Rect.fromLTWH(w * 0.1, h * 0.46, w * 0.8, h * 0.44);
+    canvas.drawRect(body, Paint()..color = wood);
+    // 판자 이음새
+    final seam = Paint()
+      ..color = woodDark
+      ..strokeWidth = w * 0.025;
+    canvas.drawLine(Offset(body.left, body.top + body.height * 0.5),
+        Offset(body.right, body.top + body.height * 0.5), seam);
+
     final lid = Path()
       ..moveTo(w * 0.1, h * 0.47)
-      ..lineTo(w * 0.1, h * 0.32)
-      ..quadraticBezierTo(w * 0.5, h * 0.05, w * 0.9, h * 0.32)
+      ..lineTo(w * 0.1, h * 0.34)
+      ..quadraticBezierTo(w * 0.5, h * 0.08, w * 0.9, h * 0.34)
       ..lineTo(w * 0.9, h * 0.47)
       ..close();
-    canvas.drawPath(lid, Paint()..color = const Color(0xFFA86A32));
-    final gold = Paint()..color = const Color(0xFFFFC94A);
-    canvas.drawRect(Rect.fromLTWH(w * 0.1, h * 0.44, w * 0.8, h * 0.06), gold);
-    canvas.drawRect(Rect.fromLTWH(w * 0.44, h * 0.2, w * 0.12, h * 0.7), gold);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.4, h * 0.45, w * 0.2, h * 0.17),
-            Radius.circular(w * 0.03)),
-        Paint()..color = const Color(0xFFFFE082));
-    final outline = Paint()
-      ..color = Colors.black.withValues(alpha: 0.6)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.03;
-    canvas.drawRRect(body, outline);
-    canvas.drawPath(lid, outline);
+    canvas.drawPath(lid, Paint()..color = const Color(0xFFB0703A));
+    canvas.drawLine(Offset(w * 0.2, h * 0.27), Offset(w * 0.42, h * 0.2),
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.35)
+          ..strokeWidth = w * 0.035
+          ..strokeCap = StrokeCap.round);
+
+    // 쇠띠
+    for (final x in [0.2, 0.8]) {
+      canvas.drawRect(Rect.fromLTWH(w * (x - 0.05), h * 0.2, w * 0.1, h * 0.7),
+          Paint()..color = iron);
+    }
+    canvas.drawRect(Rect.fromLTWH(w * 0.1, h * 0.44, w * 0.8, h * 0.06),
+        Paint()..color = iron);
+    canvas.drawPath(lid, ol);
+    canvas.drawRect(body, ol);
+    // 자물쇠
+    final lock = RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.39, h * 0.42, w * 0.22, h * 0.2), Radius.circular(w * 0.03));
+    canvas.drawRRect(lock, Paint()..color = gold);
+    canvas.drawRRect(lock, ol..strokeWidth = w * 0.035);
+    canvas.drawCircle(Offset(w * 0.5, h * 0.51), w * 0.03, Paint()..color = _edge);
+    // 리벳
+    for (final p in [
+      Offset(w * 0.2, h * 0.8),
+      Offset(w * 0.8, h * 0.8),
+      Offset(w * 0.2, h * 0.28),
+      Offset(w * 0.8, h * 0.28),
+    ]) {
+      canvas.drawCircle(p, w * 0.025, Paint()..color = const Color(0xFFB9BCC4));
+    }
+    canvas.restore();
+
+    // 반짝
+    final tw = (math.sin(time * 5) + 1) / 2;
+    final sp = Path();
+    final sc = Offset(w * 0.82, h * 0.18);
+    final r = w * 0.09 * (0.5 + tw * 0.6);
+    for (var i = 0; i < 8; i++) {
+      final rr = i.isEven ? r : r * 0.28;
+      final a = -math.pi / 2 + i * math.pi / 4;
+      final o = sc + Offset(math.cos(a) * rr, math.sin(a) * rr);
+      i == 0 ? sp.moveTo(o.dx, o.dy) : sp.lineTo(o.dx, o.dy);
+    }
+    canvas.drawPath(sp..close(), Paint()..color = Colors.white);
   }
 
   @override
