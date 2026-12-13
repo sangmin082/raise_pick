@@ -25,6 +25,7 @@ REPO = "https://github.com/sangmin082/raise_pick"
 DOCS = REPO + "/blob/main/docs"
 PRIVACY_URL = DOCS + "/privacy_policy.md"
 SUPPORT_URL = DOCS + "/support.md"
+MARKETING_URL = "https://sangmin082.github.io"
 COPYRIGHT = "2026 sangmin082"
 STORE_NAME = "곡괭이 키우기"
 
@@ -172,7 +173,9 @@ def set_version_texts(version_id):
     ids = {}
     for locale, text in LOCALES.items():
         attributes = {"description": text["description"], "keywords": text["keywords"],
-                      "promotionalText": text["promotionalText"], "supportUrl": SUPPORT_URL}
+                      "promotionalText": text["promotionalText"], "supportUrl": SUPPORT_URL,
+                      # AdMob 이 app-ads.txt 를 찾는 개발자 웹사이트
+                      "marketingUrl": MARKETING_URL}
         # 계정의 기본 한국어 로케일이 ko가 아니라 ko-KR로 잡혀 있을 수도 있다
         match = next((key for key in existing if key == locale or key.split("-")[0] == locale), None)
 

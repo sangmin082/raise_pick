@@ -1,4 +1,4 @@
 #include "Generated.xcconfig"
 
-// AdMob 앱 ID. 출시 전 본인 ID 로 교체 (지금은 Google 테스트 앱 ID)
-ADMOB_APP_ID=ca-app-pub-3940256099942544~1458002511
+// AdMob iOS 앱 ID (곡괭이 키우기). 디버그 빌드는 Debug.xcconfig 의 테스트 앱 ID 를 쓴다
+ADMOB_APP_ID=ca-app-pub-1063542820867439~6282307350
