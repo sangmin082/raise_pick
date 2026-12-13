@@ -34,7 +34,7 @@ GitHub Actions 의 "Run workflow" 버튼은 **기본 브랜치(main)에 있는 �
 2. 첫 실행은 **"App Store Connect 준비" 단계에서 1분 만에 일부러 멈춥니다.** 번들 ID `com.raisepick.game` 를 등록한 뒤,
    App Store Connect 에 앱이 없다고 알려 주는 것입니다. 실행 화면의 **Summary** 에 입력할 값이 표로 나옵니다.
 3. https://appstoreconnect.apple.com/apps → **+** → **신규 앱**
-   - 플랫폼 iOS / 이름 `곡괭이 키우기: 방치형 광산 RPG` (이미 쓰이면 뒤를 바꿔서) / 기본 언어 한국어
+   - 플랫폼 iOS / 이름 `곡괭이 키우기` (이미 쓰이면 `곡괭이 키우기: 방치형 광산` 등) / 기본 언어 한국어
    - 번들 ID `com.raisepick.game` / SKU `com.raisepick.game` / 사용자 액세스 전체
 4. 워크플로를 **다시 실행** → 이번에는 자동으로
    - 계정 관리자를 내부 테스터 그룹에 추가 (TestFlight 초대가 자동으로 감)

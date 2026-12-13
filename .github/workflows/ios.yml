@@ -73,7 +73,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
           "$RUNNER_TEMP/venv/bin/python" scripts/asc.py \
-            --bundle-id com.raisepick.game --name "곡괭이 키우기: 방치형 광산 RPG" \
+            --bundle-id com.raisepick.game --name "곡괭이 키우기" \
             --min-build "${{ github.run_number }}"
 
       - run: flutter pub get

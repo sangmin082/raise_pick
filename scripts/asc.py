@@ -274,7 +274,7 @@ def main():
             f"| 항목 | 값 |\n|---|---|\n| 플랫폼 | iOS |\n| 이름 | {args.name} |\n"
             f"| 기본 언어 | 한국어 |\n| 번들 ID | {args.bundle_id} |\n| SKU | {args.bundle_id} |\n"
             "| 사용자 액세스 | 전체 액세스 |\n\n"
-            "이름이 이미 쓰이고 있다고 나오면 뒤에 단어를 바꿔 넣으세요 (예: 곡괭이 키우기: 광산 클리커).\n\n"
+            "이름이 이미 쓰이고 있다고 나오면 뒤에 단어를 바꿔 넣으세요 (예: 곡괭이 키우기: 방치형 광산).\n\n"
             "3. 이 워크플로를 다시 실행하세요."
         )
         sys.exit(f"::error::App Store Connect에 {args.bundle_id} 앱이 없습니다. 실행 요약(Summary)의 안내를 따라 주세요.")
