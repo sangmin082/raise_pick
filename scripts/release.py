@@ -378,6 +378,13 @@ def attach_build(app_id, version_id, target):
                                         "filter[preReleaseVersion.version]": target,
                                         "sort": "-uploadedDate", "limit": 5})["data"]
     if not builds:
+        recent = call("GET", "/v1/builds", {"filter[app]": app_id, "sort": "-uploadedDate", "limit": 5,
+                                            "include": "preReleaseVersion"})
+        versions = {i["id"]: i["attributes"].get("version") for i in recent.get("included") or []}
+        for item in recent["data"]:
+            pre = ((item.get("relationships") or {}).get("preReleaseVersion") or {}).get("data") or {}
+            print(f"  최근 빌드 {item['attributes'].get('version')}: 버전 {versions.get(pre.get('id'), '?')}, "
+                  f"처리 상태 {item['attributes'].get('processingState')}")
         raise ApiError(f"버전 {target}으로 처리가 끝난 빌드가 없습니다 — iOS TestFlight 를 돌리고 10~30분 뒤 다시 실행하세요")
     build = builds[0]
     call("PATCH", f"/v1/appStoreVersions/{version_id}/relationships/build", body=ref("builds", build["id"]))
