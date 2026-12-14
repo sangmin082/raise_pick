@@ -28,16 +28,26 @@ class IapStoreService extends StoreService {
       debugPrint('[iap] stream error: $e');
       _finishPending(false);
     });
-    _available = await _iap.isAvailable();
-    if (!_available) return;
-    final res = await _iap
-        .queryProductDetails({for (final p in StoreProduct.values) p.id});
-    for (final d in res.productDetails) {
-      final p = StoreProductInfo.fromId(d.id);
-      if (p != null) _details[p] = d;
-    }
-    if (res.notFoundIDs.isNotEmpty) {
-      debugPrint('[iap] 스토어에 없는 상품: ${res.notFoundIDs}');
+    await _loadProducts();
+  }
+
+  /// 스토어 연결과 상품 정보를 (다시) 불러온다. 앱을 켤 때 네트워크가 없었거나
+  /// 상품 승인 전에 켰던 경우를 위해 구매·복원 때도 부족하면 다시 부른다.
+  Future<void> _loadProducts() async {
+    try {
+      _available = await _iap.isAvailable();
+      if (!_available) return;
+      final res = await _iap
+          .queryProductDetails({for (final p in StoreProduct.values) p.id});
+      for (final d in res.productDetails) {
+        final p = StoreProductInfo.fromId(d.id);
+        if (p != null) _details[p] = d;
+      }
+      if (res.notFoundIDs.isNotEmpty) {
+        debugPrint('[iap] 스토어에 없는 상품: ${res.notFoundIDs}');
+      }
+    } catch (e) {
+      debugPrint('[iap] 상품 정보 불러오기 실패: $e');
     }
   }
 
@@ -49,9 +59,11 @@ class IapStoreService extends StoreService {
 
   @override
   Future<bool> buy(BuildContext context, StoreProduct product) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!_available || _details[product] == null) await _loadProducts();
     final details = _details[product];
     if (!_available || details == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      messenger.showSnackBar(const SnackBar(
           content: Text('스토어에 연결할 수 없어요. 잠시 후 다시 시도해 주세요')));
       return false;
     }
@@ -67,6 +79,7 @@ class IapStoreService extends StoreService {
   @override
   Future<void> restore(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (!_available) await _loadProducts();
     if (!_available) {
       messenger.showSnackBar(
           const SnackBar(content: Text('스토어에 연결할 수 없어요')));

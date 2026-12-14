@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/balance.dart';
 import '../../data/content.dart';
@@ -12,6 +13,8 @@ class ShopPanel extends StatelessWidget {
   final AdService ads;
   final StoreService store;
   final VoidCallback onResetSave;
+  /// 결제처럼 잃으면 안 되는 변화가 생겼을 때 바로 저장
+  final VoidCallback onSave;
   final VoidCallback onShare;
   final VoidCallback onBackup;
   final ValueChanged<bool> onSound;
@@ -25,6 +28,7 @@ class ShopPanel extends StatelessWidget {
     required this.ads,
     required this.store,
     required this.onResetSave,
+    required this.onSave,
     required this.onShare,
     required this.onBackup,
     required this.onSound,
@@ -73,6 +77,7 @@ class ShopPanel extends StatelessWidget {
             onPressed: () async {
               if (!await store.buy(context, p)) return;
               applyPurchase(game, p, restored: false);
+              onSave();
             },
           ),
         Align(
@@ -144,6 +149,17 @@ class ShopPanel extends StatelessWidget {
             value: s.notifications,
             onChanged: onNotifications,
           ),
+        ListTile(
+          leading: const Icon(Icons.mail_outline),
+          title: const Text('문의 · 버그 신고'),
+          subtitle: const Text('불편한 점을 알려 주시면 다음 업데이트에 고쳐요'),
+          onTap: () => _open(context, _supportUrl),
+        ),
+        ListTile(
+          leading: const Icon(Icons.privacy_tip_outlined),
+          title: const Text('개인정보처리방침'),
+          onTap: () => _open(context, _privacyUrl),
+        ),
         ListTile(
           title: const Text('데이터 초기화', style: TextStyle(color: Pal.ruby)),
           subtitle: const Text('모든 진행 상황이 삭제돼요'),
@@ -238,6 +254,20 @@ class ShopPanel extends StatelessWidget {
           Text(v, style: const TextStyle(fontSize: 14, color: Pal.text)),
         ]),
       );
+
+  static const _supportUrl =
+      'https://github.com/sangmin082/raise_pick/blob/main/docs/support.md';
+  static const _privacyUrl =
+      'https://github.com/sangmin082/raise_pick/blob/main/docs/privacy_policy.md';
+
+  Future<void> _open(BuildContext context, String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
+        .catchError((Object _) => false);
+    if (!ok) {
+      messenger.showSnackBar(const SnackBar(content: Text('브라우저를 열 수 없어요')));
+    }
+  }
 
   Widget _row(IconData icon, String title, String sub, VoidCallback onTap) =>
       GestureDetector(
