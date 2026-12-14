@@ -486,7 +486,8 @@ def submit_iap(iap):
         "relationships": {"inAppPurchaseV2": ref("inAppPurchases", iap)}}})
 
 
-def submit_version(app_id, version_id):
+def draft_submission(app_id, version_id):
+    """앱 버전을 넣은 심사 제출 초안(아직 제출 안 함)을 만들거나 찾는다"""
     open_states = "READY_FOR_REVIEW,UNRESOLVED_ISSUES"
     current = call("GET", "/v1/reviewSubmissions",
                    {"filter[app]": app_id, "filter[state]": open_states, "filter[platform]": "IOS"})["data"]
@@ -502,6 +503,10 @@ def submit_version(app_id, version_id):
             "type": "reviewSubmissionItems",
             "relationships": {"reviewSubmission": ref("reviewSubmissions", submission),
                               "appStoreVersion": ref("appStoreVersions", version_id)}}})
+    return submission
+
+
+def finish_submission(submission):
     result = call("PATCH", f"/v1/reviewSubmissions/{submission}", body={"data": {
         "type": "reviewSubmissions", "id": submission, "attributes": {"submitted": True}}})
     print(f"심사 제출 상태: {result['data']['attributes'].get('state')}")
@@ -512,6 +517,8 @@ def main():
     parser.add_argument("--bundle-id", required=True)
     parser.add_argument("--no-screenshots", action="store_true", help="스크린샷을 다시 올리지 않는다")
     parser.add_argument("--submit", action="store_true", help="준비가 끝나면 심사에 제출한다")
+    parser.add_argument("--require-iaps", action="store_true",
+                        help="인앱결제를 함께 넣지 못하면 앱 버전도 제출하지 않는다")
     args = parser.parse_args()
 
     app = asc.find_app(args.bundle_id)
@@ -548,9 +555,21 @@ def main():
         if localizations.get("ko"):
             step("스크린샷 처리 상태", lambda: report_media(localizations["ko"]))
         if args.submit:
+            # 처음 심사받는 인앱결제는 앱 버전과 같은 제출에 들어가야 한다:
+            # 버전을 넣은 초안을 먼저 만들고 → 인앱결제를 제출하고 → 초안을 제출한다
+            submission = step("심사 제출 초안(앱 버전)", lambda: draft_submission(app_id, version_id))
+            iap_failed = []
             for spec, iap in iaps:
+                before = len(failed)
                 step(f"인앱결제 심사 제출({spec['name']})", lambda iap=iap: submit_iap(iap))
-            step("앱 버전 심사 제출", lambda: submit_version(app_id, version_id))
+                if len(failed) > before:
+                    iap_failed.append(spec["name"])
+            if submission and iap_failed and args.require_iaps:
+                print(f"::warning::인앱결제({', '.join(iap_failed)})를 넣지 못해 앱 버전 제출을 멈췄습니다. "
+                      "App Store Connect 버전 페이지의 '앱 내 구입 및 구독'에 넣고 제출하세요 (초안은 만들어 둠)")
+                failed.append("앱 버전 심사 제출 (인앱결제를 넣지 못해 멈춤)")
+            elif submission:
+                step("앱 버전 심사 제출", lambda: finish_submission(submission))
 
     lines = ["## App Store 출시 준비", "", f"앱 ID {app_id}", "", "### 끝난 것"]
     lines += [f"- {label}" for label in done]

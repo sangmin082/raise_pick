@@ -13,6 +13,10 @@ on:
         description: "준비가 끝나면 심사에 제출한다"
         type: boolean
         default: false
+      require_iaps:
+        description: "인앱결제를 함께 넣지 못하면 앱도 제출하지 않는다"
+        type: boolean
+        default: true
 
 concurrency:
   group: release
@@ -41,4 +45,5 @@ jobs:
           args=(--bundle-id com.raisepick.game)
           [ "${{ inputs.screenshots }}" = "true" ] || args+=(--no-screenshots)
           [ "${{ inputs.submit }}" = "true" ] && args+=(--submit)
+          [ "${{ inputs.require_iaps }}" = "true" ] && args+=(--require-iaps)
           python3 scripts/release.py "${args[@]}"
