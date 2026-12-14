@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/balance.dart';
 import '../game/game_controller.dart';
 import '../game/save_service.dart';
+import '../services/review.dart';
 import '../services/monetization.dart';
 import '../services/notifications.dart';
 import '../services/sound.dart';
@@ -42,6 +43,7 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+  final _review = ReviewService();
   int _tab = 0;
   BuyMode _buyMode = BuyMode.x1;
   Timer? _autosave;
@@ -137,7 +139,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             color: Pal.ruby, icon: Icons.heart_broken);
       case EvolvedEvent(:final tier):
         sound.play(Sfx.fanfare);
-        _queue(() => _showEvolved(tier));
+        _queue(() async {
+          await _showEvolved(tier);
+          // 진화 축하 창을 닫은 직후, 기분 좋은 순간에 별점을 한 번만 부탁한다
+          await _review.maybeAsk(tier: tier);
+        });
       case RelicDropEvent(:final relic, :final level):
         sound.play(Sfx.fanfare);
         _queue(() => showRelicDialog(context, relic, level));
@@ -345,6 +351,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             ads: widget.ads,
             store: widget.store,
             onResetSave: _resetSave,
+            onSave: _save,
             onShare: () => showShareCard(context, game),
             onBackup: () => showBackupDialog(context, game, _save),
             onSound: (v) {
