@@ -486,6 +486,22 @@ def submit_iap(iap):
         "relationships": {"inAppPurchaseV2": ref("inAppPurchases", iap)}}})
 
 
+def add_iap_to_submission(submission, iap):
+    """API가 inAppPurchaseSubmissions를 거절할 때: 버전 제출 초안의 항목으로 넣어 본다"""
+    errors = []
+    for rel in ("inAppPurchaseV2", "inAppPurchase"):
+        try:
+            asc.call("POST", "/v1/reviewSubmissionItems", body={"data": {
+                "type": "reviewSubmissionItems",
+                "relationships": {"reviewSubmission": ref("reviewSubmissions", submission),
+                                  rel: ref("inAppPurchases", iap)}}}, soft=True)
+            print(f"초안에 인앱결제를 넣었습니다 ({rel})")
+            return
+        except ApiError as e:
+            errors.append(f"{rel}: {str(e)[:300]}")
+    raise ApiError(" / ".join(errors))
+
+
 def draft_submission(app_id, version_id):
     """앱 버전을 넣은 심사 제출 초안(아직 제출 안 함)을 만들거나 찾는다"""
     open_states = "READY_FOR_REVIEW,UNRESOLVED_ISSUES"
@@ -562,6 +578,10 @@ def main():
             for spec, iap in iaps:
                 before = len(failed)
                 step(f"인앱결제 심사 제출({spec['name']})", lambda iap=iap: submit_iap(iap))
+                if len(failed) > before and submission:
+                    failed.pop()
+                    step(f"인앱결제 초안 항목 추가({spec['name']})",
+                         lambda iap=iap: add_iap_to_submission(submission, iap))
                 if len(failed) > before:
                     iap_failed.append(spec["name"])
             if submission and iap_failed and args.require_iaps:
