@@ -161,7 +161,7 @@ def editable_version(app_id, target):
     """target 버전을 고칠 수 있는 상태로 돌려준다. 없으면 만든다. 돌려주는 값: (버전, 첫 버전인지)"""
     versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions",
                     {"filter[platform]": "IOS", "limit": 20})["data"]
-    states = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+    states = ("PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
     first = not any(v["attributes"].get("versionString") != target for v in versions)
     for v in versions[:3]:
         a = v["attributes"]
