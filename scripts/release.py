@@ -163,6 +163,9 @@ def editable_version(app_id, target):
                     {"filter[platform]": "IOS", "limit": 20})["data"]
     states = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
     first = not any(v["attributes"].get("versionString") != target for v in versions)
+    for v in versions[:3]:
+        a = v["attributes"]
+        print(f"버전 상태: {a.get('versionString')} {a.get('appVersionState') or a.get('appStoreState')}")
     for version in versions:
         state = version["attributes"].get("appVersionState") or version["attributes"].get("appStoreState")
         if state in states:
@@ -557,6 +560,8 @@ def main():
     iaps = step("인앱결제 3개 찾기", lambda: find_iaps(app_id, args.bundle_id)) or []
     for spec, iap in iaps:
         step(f"인앱결제 심사 메모·스크린샷({spec['name']})", lambda spec=spec, iap=iap: set_iap_review(spec, iap))
+        step(f"인앱결제 상태 확인({spec['name']})", lambda iap=iap: print(
+            f"인앱결제 상태({spec['name']}): " + str(call("GET", f"/v2/inAppPurchases/{iap}")["data"]["attributes"].get("state"))))
 
     localizations = {}
     if version:
