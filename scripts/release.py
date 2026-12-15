@@ -538,12 +538,27 @@ def main():
     parser.add_argument("--submit", action="store_true", help="준비가 끝나면 심사에 제출한다")
     parser.add_argument("--require-iaps", action="store_true",
                         help="인앱결제를 함께 넣지 못하면 앱 버전도 제출하지 않는다")
+    parser.add_argument("--cancel-draft", action="store_true",
+                        help="열려 있는 심사 제출 초안을 취소하고 끝낸다")
     args = parser.parse_args()
 
     app = asc.find_app(args.bundle_id)
     if app is None:
         raise SystemExit("::error::App Store Connect에 앱이 없습니다. 먼저 iOS TestFlight 워크플로의 안내를 따라 주세요")
     app_id = app["id"]
+
+    if args.cancel_draft:
+        drafts = call("GET", "/v1/reviewSubmissions", {"filter[app]": app_id, "filter[platform]": "IOS",
+                      "filter[state]": "READY_FOR_REVIEW,UNRESOLVED_ISSUES"})["data"]
+        for draft in drafts:
+            step(f"제출 초안 취소({draft['id']})", lambda d=draft: call(
+                "PATCH", f"/v1/reviewSubmissions/{d['id']}", body={"data": {
+                    "type": "reviewSubmissions", "id": d["id"], "attributes": {"canceled": True}}}))
+        print(f"열린 초안 {len(drafts)}개 처리")
+        for v in call("GET", f"/v1/apps/{app_id}/appStoreVersions", {"filter[platform]": "IOS", "limit": 3})["data"]:
+            a = v["attributes"]
+            print(f"버전 상태: {a.get('versionString')} {a.get('appVersionState') or a.get('appStoreState')}")
+        return
 
     target = app_version()
     version, first = step(f"버전 {target} 준비", lambda: editable_version(app_id, target)) or (None, True)
